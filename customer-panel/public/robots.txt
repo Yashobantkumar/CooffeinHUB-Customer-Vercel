@@ -1,0 +1,3 @@
+# Replaced with environment-specific rules by scripts/generate-seo.js.
+User-agent: *
+Disallow: /

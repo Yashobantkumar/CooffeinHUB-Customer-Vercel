@@ -1,0 +1,15 @@
+{
+  "indexes": [
+    {"collectionGroup":"categories","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"menuItems","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"cakes","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"gallery","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"menuItems","queryScope":"COLLECTION","fields":[{"fieldPath":"published","order":"ASCENDING"},{"fieldPath":"categoryId","order":"ASCENDING"},{"fieldPath":"displayOrder","order":"ASCENDING"}]},
+    {"collectionGroup":"emailJobs","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"nextAttemptAt","order":"ASCENDING"}]},
+    {"collectionGroup":"emailJobs","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"leaseUntil","order":"ASCENDING"}]},
+    {"collectionGroup":"bookings","queryScope":"COLLECTION","fields":[{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"date","order":"ASCENDING"}]}
+  ],
+  "fieldOverrides": []
+}
+

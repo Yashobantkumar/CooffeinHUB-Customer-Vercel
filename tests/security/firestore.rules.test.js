@@ -1,0 +1,96 @@
+import test, { before, after } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { collection, doc, getDoc, getDocs, query, setDoc, where, limit, orderBy } from 'firebase/firestore';
+
+const emulator = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+const [host, port] = emulator.split(':');
+let testEnv;
+
+test('seller edits text but uploads must use the image callable', async () => {
+  const db = testEnv.authenticatedContext('seller-media', { seller: true }).firestore();
+  const ref = doc(db, 'gallery', 'front-window');
+  const draft = { published: false, displayOrder: 1 };
+  const arbitrary = { url: 'https://example.com/photo.jpg' };
+  await assertFails(setDoc(ref, { ...draft, image: arbitrary }));
+  await assertSucceeds(setDoc(ref, draft));
+  await assertFails(setDoc(ref, { images: [arbitrary] }, { merge: true }));
+  await testEnv.withSecurityRulesDisabled(context =>
+    setDoc(doc(context.firestore(), 'gallery', 'front-window'), { ...draft, image: { publicId: 'legacy/photo' } }));
+  await assertSucceeds(setDoc(ref, { title: 'Window' }, { merge: true }));
+  await assertFails(setDoc(ref, { image: arbitrary }, { merge: true }));
+});
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'demo-caffeinhub-rules',
+    firestore: { host, port: Number(port), rules: await readFile(new URL('../../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+
+after(async () => testEnv?.cleanup());
+
+test('public visitors read only published content with bounded queries', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'menuItems', 'published'), { name: 'Published', published: true, displayOrder: 1 });
+    await setDoc(doc(db, 'menuItems', 'draft'), { name: 'Draft', published: false, displayOrder: 2 });
+  });
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(db, 'menuItems', 'published')));
+  await assertFails(getDoc(doc(db, 'menuItems', 'draft')));
+  await assertSucceeds(getDocs(query(collection(db, 'menuItems'), where('published', '==', true), orderBy('displayOrder'), limit(50))));
+  await assertFails(getDocs(query(collection(db, 'menuItems'), where('published', '==', true), orderBy('displayOrder'))));
+});
+
+test('customers can read live seller catalogue collections but not seller-only records', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'categories', 'coffee'), { name: 'Coffee' });
+    await setDoc(doc(db, 'products', 'latte'), { name: 'Latte', price: 180, isAvailable: true });
+    await setDoc(doc(db, 'products', 'hidden-latte'), { name: 'Hidden latte', price: 180, isAvailable: false });
+    await setDoc(doc(db, 'cakes', 'celebration-cake'), { name: 'Celebration cake', price: 1200, isAvailable: true });
+  });
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDocs(query(collection(db, 'categories'), limit(100))));
+  await assertSucceeds(getDocs(query(collection(db, 'products'), where('isAvailable', '==', true), limit(100))));
+  await assertSucceeds(getDoc(doc(db, 'products', 'latte')));
+  await assertFails(getDoc(doc(db, 'products', 'hidden-latte')));
+  await assertSucceeds(getDocs(query(collection(db, 'cakes'), where('isAvailable', '==', true), limit(100))));
+  await assertFails(getDocs(collection(db, 'products')));
+});
+
+test('customer records and private collections stay inaccessible to visitors', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'cakeOrders', 'request'), { status: 'pending', name: 'Private customer' });
+    await setDoc(doc(context.firestore(), 'settings', 'owner'), { privateToken: 'not-for-customers' });
+  });
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, 'cakeOrders', 'request')));
+  await assertFails(getDocs(collection(db, 'cakeOrders')));
+  await assertFails(getDocs(collection(db, 'orders')));
+  await assertFails(getDoc(doc(db, 'orders', 'request')));
+  await assertFails(setDoc(doc(db, 'orders', 'request'), { status: 'pending' }));
+  await assertFails(getDoc(doc(db, 'settings', 'owner')));
+  await assertFails(setDoc(doc(db, 'contactMessages', 'public-write'), { name: 'Visitor' }));
+});
+
+test('seller claims permit private reads but never direct customer record writes', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'reviews', 'one'), { rating: 5, status: 'pending' });
+  });
+  const sellerDb = testEnv.authenticatedContext('seller-1', { seller: true }).firestore();
+  await assertSucceeds(getDoc(doc(sellerDb, 'reviews', 'one')));
+  await assertFails(setDoc(doc(sellerDb, 'reviews', 'two'), { rating: 4, status: 'pending' }));
+});
+test('cake listing needs seller-saved options before publication', async () => {
+  const seller = testEnv.authenticatedContext('cake-seller', { seller: true }).firestore();
+  const ref = doc(seller, 'cakes', 'test-listing');
+  const draft = { published: false, displayOrder: 1 };
+  await assertSucceeds(setDoc(ref, draft));
+  await assertFails(setDoc(ref, { published: true }, { merge: true }));
+  await assertFails(setDoc(ref, { variants: [{ pricePaise: 100 }] }, { merge: true }));
+  await testEnv.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'cakes', 'test-listing'),
+    { ...draft, variants: [{ id: 'small', weightKg: 1, eggless: true, available: true, pricePaise: 100 }] }));
+  await assertSucceeds(setDoc(ref, { published: true }, { merge: true }));
+});

@@ -1,0 +1,1 @@
+export default function FormFeedback({ error, success }) { if (!error && !success) return null; return <div className={`form-feedback ${success ? 'success' : ''}`} role={error ? 'alert' : 'status'}>{error || success}</div>; }

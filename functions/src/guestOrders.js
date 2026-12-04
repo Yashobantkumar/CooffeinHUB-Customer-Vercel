@@ -1,0 +1,99 @@
+import { FieldValue } from 'firebase-admin/firestore';
+import { fail, fingerprint } from './domain.js';
+
+const collections = { product: 'products', cake: 'cakes' };
+const publicFields = ['name', 'description', 'price', 'isAvailable', 'stockQuantity', 'categoryId', 'category', 'imageUrl', 'image'];
+const text = value => typeof value === 'string' ? value.trim() : '';
+
+function listing(doc, type) {
+  const data = doc.data();
+  if (!data || data.isAvailable !== true || !text(data.name)) return null;
+  const pricePaise = Math.round(data.price * 100);
+  if (typeof data.price !== 'number' || !Number.isSafeInteger(pricePaise) || pricePaise < 0) return null;
+  const image = text(data.imageUrl) || text(data.image) || text(data.image?.url);
+  return {
+    id: doc.id, type, name: text(data.name), description: text(data.description),
+    categoryId: text(data.categoryId) || text(data.category), pricePaise,
+    available: data.stockQuantity == null || (Number.isSafeInteger(data.stockQuantity) && data.stockQuantity > 0),
+    image: image.startsWith('https://') ? { url: image, alt: text(data.name) } : null,
+  };
+}
+
+export async function readMenu(db) {
+  const [products, cakes, categories] = await Promise.all([
+    ...Object.values(collections).map(name => db.collection(name).where('isAvailable', '==', true).select(...publicFields).get()),
+    db.collection('categories').select('name').get(),
+  ]);
+  return {
+    menuItems: products.docs.map(doc => listing(doc, 'product')).filter(Boolean),
+    cakes: cakes.docs.map(doc => listing(doc, 'cake')).filter(Boolean),
+    categories: categories.docs.map(doc => ({ id: doc.id, name: text(doc.get('name')) })).filter(category => category.name),
+  };
+}
+
+function validate(data) {
+  const invalid = message => fail('invalid-argument', message);
+  if (!data || !/^[a-zA-Z0-9_-]{16,128}$/.test(text(data.requestId))) invalid('Invalid checkout reference.');
+  const customerName = text(data.customerName);
+  const phone = text(data.phone).replace(/[ ()-]/g, '');
+  if (!customerName || customerName.length > 100 || !/^(?:\+91)?[6-9]\d{9}$/.test(phone)) invalid('Enter your name and Indian mobile number.');
+  const { orderType, expectedTotalPaise } = data;
+  if (!['pickup', 'delivery'].includes(orderType)) invalid('Choose pickup or delivery.');
+  const address = orderType === 'delivery' ? text(data.address) : '';
+  if (orderType === 'delivery' && (!address || address.length > 500)) invalid('Enter a delivery address.');
+  if (!Number.isSafeInteger(expectedTotalPaise) || expectedTotalPaise < 0) invalid('Review your cart total.');
+  if (!Array.isArray(data.items) || !data.items.length || data.items.length > 50) invalid('Choose between 1 and 50 items.');
+  const seen = new Set();
+  const items = data.items.map(line => {
+    const { id, type, quantity } = line || {};
+    if (!Object.hasOwn(collections, type) || typeof id !== 'string' || !id || id.length > 256 || id.includes('/') || /^\.{1,2}$/.test(id)) invalid('Invalid menu item.');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) invalid('Choose a quantity from 1 to 20.');
+    const key = type + '/' + id;
+    if (seen.has(key)) invalid('Combine duplicate cart lines.');
+    seen.add(key);
+    const expectedUnitPaise = line.expectedUnitPaise;
+    if (expectedUnitPaise !== undefined && (!Number.isSafeInteger(expectedUnitPaise) || expectedUnitPaise < 0)) invalid('Review the item price.');
+    return { id, type, quantity, ...(expectedUnitPaise !== undefined && { expectedUnitPaise }) };
+  });
+  return { customerName, phone, orderType, address, expectedTotalPaise, items };
+}
+
+export async function saveGuestOrder(db, data) {
+  const checkout = validate(data);
+  const hash = fingerprint(checkout);
+  const receipt = db.collection('idempotencyKeys').doc('guest-' + text(data.requestId));
+  const target = checkout.items.every(line => line.type === 'cake') ? 'cakeOrders' : 'orders';
+  const order = db.collection(target).doc();
+  return db.runTransaction(async tx => {
+    const prior = await tx.get(receipt);
+    if (prior.exists) {
+      if (prior.get('hash') !== hash) fail('already-exists', 'This checkout reference was used for another order.');
+      return prior.get('result');
+    }
+    const docs = await tx.getAll(...checkout.items.map(line => db.collection(collections[line.type]).doc(line.id)));
+    let total = 0;
+    const prices = [];
+    const items = docs.map((doc, index) => {
+      const { type, id, quantity } = checkout.items[index];
+      const item = listing(doc, type);
+      const stock = doc.exists ? doc.get('stockQuantity') : null;
+      if (!item?.available || (stock != null && stock < quantity)) fail('failed-precondition', 'An item is unavailable in the requested quantity.');
+      total += item.pricePaise * quantity;
+      if (!Number.isSafeInteger(total)) fail('failed-precondition', 'Invalid menu total.');
+      prices.push({ type, id, pricePaise: item.pricePaise });
+      return { [type === 'cake' ? 'cakeId' : 'productId']: id, name: item.name, quantity, unitPrice: item.pricePaise / 100 };
+    });
+    const changedPrice = prices.some((price, i) => checkout.items[i].expectedUnitPaise !== undefined && checkout.items[i].expectedUnitPaise !== price.pricePaise);
+    if (changedPrice || total !== checkout.expectedTotalPaise) fail('failed-precondition', 'Prices changed. Review the updated total.', { updatedTotalPaise: total, prices });
+    for (const [index, doc] of docs.entries()) {
+      const stock = doc.get('stockQuantity');
+      if (stock != null) tx.update(doc.ref, { stockQuantity: stock - items[index].quantity });
+    }
+    const result = { reference: order.id, status: 'pending' };
+    tx.create(order, { customerName: checkout.customerName, customerPhone: checkout.phone, orderType: checkout.orderType,
+      ...(checkout.address && { deliveryAddress: checkout.address }), items, totalAmount: total / 100,
+      createdAt: FieldValue.serverTimestamp(), status: 'pending' });
+    tx.create(receipt, { hash, result });
+    return result;
+  });
+}

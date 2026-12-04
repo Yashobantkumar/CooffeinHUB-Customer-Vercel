@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function seller() { return request.auth != null && request.auth.token.seller == true; }
+    function bounded() { return request.query.limit != null && request.query.limit <= 100; }
+    function published() { return resource.data.published == true; }
+    function sellerListingAvailable() { return resource.data.isAvailable == true; }
+    function publicContentSchema() {
+      return request.resource.data.keys().hasOnly([
+        'name','slug','title','description','longDescription','image','images','published','displayOrder',
+        'categoryId','category','pricePaise','discountPricePaise','dietary','tags','featured','available',
+        'variants','preparationHours','badge','flavour','message','startsAt','endsAt','link','linkLabel',
+        'createdAt','updatedAt','alt','publicId','seoTitle','seoDescription'
+      ]) && request.resource.data.published is bool && request.resource.data.displayOrder is number;
+    }
+    function cakeListingAllowed(collection, creating) {
+      let data = request.resource.data;
+      return collection != 'cakes' || (
+        (creating ? !('variants' in data) : !data.diff(resource.data).affectedKeys().hasAny(['variants']))
+        && (!data.published || (data.variants is list && data.variants.size() > 0))
+      );
+    }
+    function publicSettingsId(id) { return id in ['cafe','booking','ratingSummary','policies']; }
+    // Image additions and replacements go through uploadSellerImage. Sellers
+    // can still remove a reference or edit text around an existing image.
+    function sellerImageFields() {
+      return ['image','images','publicId','logo','logoImage','heroImage','storyImage','celebrationImage','spaceImage','banners'];
+    }
+    function noNewImages() {
+      return !request.resource.data.keys().hasAny(sellerImageFields());
+    }
+    function noImageReplacements() {
+      let changes = request.resource.data.diff(resource.data);
+      return !changes.addedKeys().hasAny(sellerImageFields()) && !changes.changedKeys().hasAny(sellerImageFields());
+    }
+    function publicSettingsSchema(id) {
+      return request.resource.data.published is bool && (
+        (id == 'cafe' && request.resource.data.keys().hasOnly([
+          'published','name','tagline','description','logo','logoImage','heroImage','storyImage','celebrationImage','spaceImage',
+          'address','phone','email','mapsUrl','socials','cloudName','storyTitle','storyText','openingHours','weeklyHours',
+          'manualStatus','closureDates','specialDates','locality','region','postalCode','country','latitude','longitude',
+          'heroTitle','heroSubtitle','heroEyebrow','storyEyebrow','footerTagline','established','hoursLabel','freshBakeTimes',
+          'amenities','banners','demoNotice','siteUrl','seoTitle','seoDescription','updatedAt'
+        ])) ||
+        (id == 'booking' && request.resource.data.keys().hasOnly([
+          'published','enabled','leadHours','maxGuests','blockedDates','slots','advanceDays','title','description','amenities','faqs','updatedAt'
+        ])) ||
+        (id == 'ratingSummary' && request.resource.data.keys().hasOnly([
+          'published','enabled','rating','average','count','label','description','updatedAt'
+        ])) ||
+        (id == 'policies' && request.resource.data.keys().hasOnly(['published','privacy','terms','cancellation','updatedAt']))
+      );
+    }
+    match /{collection}/{id} {
+      allow get: if collection in ['menuItems','cakes','gallery','announcements'] && (published() || seller())
+        || collection == 'categories' && (seller() || resource.data.name is string)
+        || collection in ['products','cakes'] && (sellerListingAvailable() || seller());
+      allow list: if collection in ['menuItems','cakes','gallery','announcements'] && (seller() || (bounded() && published()))
+        || collection == 'categories' && (seller() || bounded())
+        || collection in ['products','cakes'] && (seller() || (bounded() && sellerListingAvailable()));
+      allow create: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller() && publicContentSchema() && cakeListingAllowed(collection, true) && noNewImages();
+      allow update: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller() && publicContentSchema() && cakeListingAllowed(collection, false) && noImageReplacements();
+      allow delete: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller();
+    }
+    match /settings/{id} {
+      allow get: if seller() || (publicSettingsId(id) && published());
+      allow list: if seller();
+      allow create: if seller() && publicSettingsId(id) && publicSettingsSchema(id) && noNewImages();
+      allow update: if seller() && publicSettingsId(id) && publicSettingsSchema(id) && noImageReplacements();
+      allow delete: if seller() && publicSettingsId(id);
+    }
+    match /{collection}/{id} {
+      allow read: if seller() && collection in ['cakeOrders','bookings','reviews','contactMessages','emailJobs','emailLogs'];
+      // No direct private writes, including from seller clients: use trusted callables.
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

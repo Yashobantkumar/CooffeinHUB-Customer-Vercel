@@ -1,0 +1,57 @@
+import { useState } from 'react';
+import { Navigate, Link, useParams } from 'react-router-dom';
+import { ArrowLeft, CakeSlice, Check } from 'lucide-react';
+import { useCafe } from '../context/CafeContext.jsx';
+import { guestCall } from '../services/guestOrders.js';
+import { formatPrice } from '../utils/currency.js';
+import Input from '../components/common/Input.jsx';
+import FormFeedback from '../components/common/FormFeedback.jsx';
+import SEOHead from '../components/seo/SEOHead.jsx';
+
+export default function CategoryCakeOrderPage() {
+  const { slug } = useParams();
+  const { cakes, loading } = useCafe();
+  const cake = cakes.find(item => item.itemKind === 'category-cake' && (item.slug === slug || item.id === slug));
+  const [quantity, setQuantity] = useState('1');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState('');
+  const [reference, setReference] = useState('');
+
+  if (loading) return <div className="container form-page"><p role="status">Loading cake details…</p></div>;
+  if (!cake) return <Navigate to="/cakes" replace />;
+  const stock = cake.stockQuantity;
+  if (!Number.isSafeInteger(stock) || stock < 1 || cake.available === false) {
+    return <Navigate to={`/menu/${encodeURIComponent(cake.slug || cake.id)}`} replace />;
+  }
+
+  const quantityNumber = Number(quantity);
+  const total = cake.pricePaise * quantityNumber;
+  async function submit(event) {
+    event.preventDefault();
+    setIssue('');
+    if (!Number.isInteger(quantityNumber) || quantityNumber < 1 || quantityNumber > stock) {
+      setIssue(`Choose a quantity from 1 to ${stock}.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await guestCall('submitGuestOrder', {
+        requestId: crypto.randomUUID(), customerName: name.trim(), phone: phone.trim(),
+        orderType: 'pickup', expectedTotalPaise: total,
+        items: [{ id: cake.id, type: 'product', quantity: quantityNumber, expectedUnitPaise: cake.pricePaise }],
+      });
+      setReference(result.reference);
+    } catch (error) {
+      setIssue(error.code === 'functions/failed-precondition' || error.code === 'functions/invalid-argument'
+        ? error.message : 'We could not send your cake request. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (reference) return <div className="container form-page"><SEOHead title="Cake order request received" noindex /><div className="eyebrow">REQUEST RECEIVED</div><h1>Thank you, {name.trim()}.</h1><p className="page-intro">Your request for {cake.name} is pending until the seller confirms it.</p><p className="form-assurance"><Check size={16} />Request reference: {reference}</p><Link className="text-link" to="/menu">Back to the menu</Link></div>;
+
+  return <div className="container form-page"><SEOHead title={`Order ${cake.name}`} noindex /><Link to={`/menu/${encodeURIComponent(cake.slug || cake.id)}`} className="back-link"><ArrowLeft size={16} />Back to {cake.name}</Link><div className="eyebrow">CAKE ORDER REQUEST</div><h1>Order {cake.name}</h1><p className="page-intro">Send a pickup request to the seller. Your order is pending until they confirm availability.</p><form className="form-card order-form" onSubmit={submit} noValidate><section className="form-section"><h2><CakeSlice />Your cake</h2><div className="selected-cake-mini"><span>{cake.name}</span><span>{stock} available</span></div><Input label="Quantity" name="quantity" type="number" min="1" max={stock} required value={quantity} onChange={event => setQuantity(event.target.value)} /><div className="price-preview"><span>Order total</span><strong>{Number.isSafeInteger(total) && total >= 0 ? formatPrice(total) : 'Enter a valid quantity'}</strong></div></section><section className="form-section"><h2>Your contact details</h2><Input label="Your name" name="customerName" autoComplete="name" maxLength="100" required value={name} onChange={event => setName(event.target.value)} /><Input label="Phone number" name="phone" type="tel" autoComplete="tel" maxLength="24" required value={phone} onChange={event => setPhone(event.target.value)} placeholder="+91 98765 43210" /><p className="muted">Pickup at the café. The seller will contact you to confirm the order.</p></section><FormFeedback error={issue} /><button className="button button-primary button-wide" type="submit" disabled={busy || !Number.isSafeInteger(total) || total < 0}>{busy ? 'Sending request…' : 'Send cake order request'}</button></form></div>;
+}
