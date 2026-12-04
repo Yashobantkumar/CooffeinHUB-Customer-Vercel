@@ -3,9 +3,11 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createCallables } from './callables.js';
 import { createEmailWorker } from './email.js';
+import { validateEmailConfig } from './email-config.js';
 
 const env = process.env;
 const local = process.argv.includes('--local');
+if (!local) validateEmailConfig(env);
 if (local && (!/^127\.0\.0\.1:\d+$/.test(env.FIRESTORE_EMULATOR_HOST || '') || env.GCLOUD_PROJECT !== 'demo-caffeinhub')) {
   throw new Error('Start the local API with npm run emulators.');
 }
@@ -14,6 +16,7 @@ if (!local && (env.FIRESTORE_EMULATOR_HOST || env.FIREBASE_AUTH_EMULATOR_HOST ||
 }
 const db = getFirestore(initializeApp({ projectId: local ? 'demo-caffeinhub' : env.GOOGLE_CLOUD_PROJECT }));
 const api = express();
+api.get('/healthz', (_request, response) => response.json({ status: 'ok' }));
 // Trust only the reverse proxy addresses explicitly configured by the operator.
 if (!local && env.TRUST_PROXY) api.set('trust proxy', env.TRUST_PROXY);
 api.use(express.json({ limit: '7mb' }));

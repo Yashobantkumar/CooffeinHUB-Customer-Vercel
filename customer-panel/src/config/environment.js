@@ -12,6 +12,7 @@ export const firebaseConfig = {
 export const hasFirebaseConfig = ['apiKey', 'projectId', 'appId'].every((key) => Boolean(firebaseConfig[key]));
 export const useEmulators = import.meta.env?.DEV === true && variables.VITE_USE_EMULATORS === 'true';
 export const environment = {
+  plan: variables.VITE_FIREBASE_PLAN || 'spark',
   useEmulators,
   region: 'asia-south1',
   timezone: 'Asia/Kolkata',

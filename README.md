@@ -1,6 +1,6 @@
 # CaffeinHub customer panel
 
-Responsive café and bakehouse website with Firestore-managed menu, cakes, gallery, café information and policies. The public menu reads the seller's Firestore collections directly; checkout uses Firebase callables. Additional workflows include customer cake reservation requests, celebration bookings, reviews, and contact enquiries through Firebase Cloud Functions v2 with queued email notifications (or an explicitly configured standalone Node API).
+Responsive café and bakehouse website with Firestore-managed menu, cakes, gallery, café information and policies. The public menu reads the seller's Firestore collections directly; checkout uses Firebase callables. Additional workflows include customer cake reservation requests, celebration bookings, reviews, and contact enquiries through a standalone Node API with queued email notifications on Firebase Spark. Firebase Cloud Functions v2 remain an optional Blaze deployment. Set `VITE_API_ORIGIN` to the external API HTTPS origin to enable enquiries; see the Spark email launch checklist in the deployment guide.
 
 ## Start locally
 
