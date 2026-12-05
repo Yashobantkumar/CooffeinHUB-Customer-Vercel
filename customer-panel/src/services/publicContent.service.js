@@ -18,16 +18,20 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
   if (!client) throw new Error('Public subscriptions require a Firebase connection.');
   const cap = Math.min(100, Math.max(1, maximum));
   let productDocs = [];
-  let cakeDocs = [];
+  let publicMenuDocs = [];
   let categoryDocs = [];
   const emitCatalog = () => {
     const categories = categoryDocs.map(entry => ({ ...entry.data(), id: entry.id, name: text(entry.data().name) })).filter(category => category.name);
     const categoryNames = new Map(categories.map(category => [category.id, category.name]));
     const catalog = { categories: [], menuItems: [], cakes: [] };
     catalog.categories = categories;
+    const productIds = new Set(productDocs.flatMap(entry => [entry.id, text(entry.data().itemId)]));
+    const publicListings = publicMenuDocs
+      .filter(entry => entry.data().source === 'cakes' || !productIds.has(text(entry.data().itemId) || entry.id))
+      .map(entry => ({ entry, source: entry.data().source }));
     for (const { entry, source } of [
       ...productDocs.map(entry => ({ entry, source: 'products' })),
-      ...cakeDocs.map(entry => ({ entry, source: 'cakes' })),
+      ...publicListings,
     ]) {
       const data = entry.data();
       const name = text(data.name);
@@ -61,15 +65,15 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
     productDocs = snapshot.docs;
     emitCatalog();
   }, scopedError('products', onError));
-  const stopCakes = onSnapshot(query(collection(client.db, 'cakes'), where('isAvailable', '==', true), limit(cap)), (snapshot) => {
-    cakeDocs = snapshot.docs;
+  const stopMenu = onSnapshot(query(collection(client.db, 'publicMenu'), limit(cap)), (snapshot) => {
+    publicMenuDocs = snapshot.docs;
     emitCatalog();
-  }, scopedError('cakes', onError));
+  }, scopedError('publicMenu', onError));
   const stopCategories = onSnapshot(query(collection(client.db, 'categories'), limit(cap)), (snapshot) => {
     categoryDocs = snapshot.docs;
     emitCatalog();
   }, scopedError('categories', onError));
-  return () => { stopProducts(); stopCakes(); stopCategories(); };
+  return () => { stopProducts(); stopMenu(); stopCategories(); };
 }
 
 export function subscribePublished(collectionName, onData, onError, maximum = 100) {
