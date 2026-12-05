@@ -14,12 +14,14 @@ import Select from '../components/common/Select.jsx';
 import FormFeedback from '../components/common/FormFeedback.jsx';
 import SEOHead from '../components/seo/SEOHead.jsx';
 import NotFoundPage from './NotFoundPage.jsx';
+import CategoryCakeOrderPage from './CategoryCakeOrderPage.jsx';
 export default function CakeOrderPage() {
   const { slug } = useParams();
   const { cakes, cafe, loading } = useCafe();
   const cake = cakes.find(item => item.slug === slug || item.id === slug);
   if (loading) return <div className="container form-page"><p className="page-intro" role="status">Loading cake details…</p></div>;
   if (!cake) return <NotFoundPage />;
+  if (cake.itemKind === 'category-cake') return <CategoryCakeOrderPage />;
   if (!availableCakeVariants(cake).length) return <Navigate to="/cakes" replace />;
   return <CakeOrderForm key={cake.id} cake={cake} cafe={cafe} />;
 }

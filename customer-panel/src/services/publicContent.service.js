@@ -1,4 +1,5 @@
 import { cakeStock } from '../../../shared/cake-options.js';
+import { isCakeCategory } from '../../../shared/cake-category.js';
 import { publicImage } from '../../../shared/public-image.js';
 import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { getFirebaseClient } from '../config/firebase.js';
@@ -44,9 +45,9 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
         image: publicImage(data),
         categoryId: text(data.categoryId) || text(data.category),
       };
-      listing.categoryName = text(data.category) || categoryNames.get(listing.categoryId) || listing.categoryId;
+      listing.categoryName = categoryNames.get(listing.categoryId) || text(data.categoryName) || text(data.category) || listing.categoryId;
       if (source === 'cakes' && Array.isArray(data.variants)) listing.variants = data.variants;
-      const categoryCake = source === 'products' && /^(cake|cakes)$/i.test(listing.categoryName);
+      const categoryCake = source === 'products' && isCakeCategory(data, categories);
       if (categoryCake) listing.itemKind = 'category-cake';
       if (source === 'cakes' || categoryCake) catalog.cakes.push(listing);
       else catalog.menuItems.push(listing);
