@@ -135,6 +135,9 @@ h3 { font-size: 1.34rem; }
 .rating-stars strong { font-family: var(--serif); font-size: 1.75rem; }
 .rating-stars span { color: var(--muted); }
 .home-rating > .text-link { margin-top: 8px; }
+.home-rating { padding: clamp(28px, 5vw, 52px); border: 1px solid var(--line); background: var(--surface); }
+.home-rating-cta { display: inline-flex; align-items: center; gap: 9px; margin-top: 12px; }
+.home-rating-note { margin-top: 12px; font-size: .78rem !important; }
 .site-footer { margin-top: 45px; padding-bottom: 78px; background: #f3ebe3; }
 .footer-signoff { padding: 45px 16px 34px; text-align: center; }
 .footer-signoff svg { color: var(--terracotta); }
