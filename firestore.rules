@@ -24,7 +24,6 @@ service cloud.firestore {
       ])
       && data.source in ['products','cakes']
       && data.itemId is string && data.itemId.size() > 0 && data.itemId.size() <= 128
-      && data.itemId == resource.id
       && data.name is string && data.name.size() > 0 && data.name.size() <= 200
       && ((data.price is number && data.price >= 0) || (data.pricePaise is int && data.pricePaise >= 0))
       && (('quantity' in data && data.quantity is int && data.quantity >= 0)
@@ -73,12 +72,13 @@ service cloud.firestore {
     match /{collection}/{id} {
       allow get: if collection == 'publicMenu'
         || collection == 'announcements' && (seller() || resource.data.active == true || published())
-        || collection in ['menuItems','cakes','gallery'] && (published() || seller())
+        || collection in ['menuItems','cakes'] && (published() || seller())
+        || collection == 'gallery' && (seller() || resource.data.active == true || published())
         || collection == 'categories' && (seller() || resource.data.name is string)
         || collection in ['products','cakes'] && (sellerListingAvailable() || seller());
       allow list: if collection == 'publicMenu' && bounded()
-        || collection in ['menuItems','cakes','gallery'] && (seller() || (bounded() && published()))
-        || collection == 'announcements' && (seller() || (bounded() && resource.data.active == true))
+        || collection in ['menuItems','cakes'] && (seller() || (bounded() && published()))
+        || collection in ['gallery','announcements'] && (seller() || (bounded() && (published() || resource.data.active == true)))
         || collection == 'categories' && (seller() || bounded())
         || collection in ['products','cakes'] && (seller() || (bounded() && sellerListingAvailable()));
       allow create: if collection == 'publicMenu' && seller() && publicMenuSchema()

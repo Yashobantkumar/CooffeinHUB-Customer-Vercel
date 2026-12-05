@@ -1,7 +1,7 @@
 import { cakeStock } from '../../../shared/cake-options.js';
 import { isCakeCategory } from '../../../shared/cake-category.js';
 import { publicImage } from '../../../shared/public-image.js';
-import { collection, doc, limit, onSnapshot, query } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { getFirebaseClient } from '../config/firebase.js';
 
 const publicCollections = new Set(['gallery', 'announcements']);
@@ -31,9 +31,9 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
       const price = Number(data.price);
       const pricePaise = Number.isSafeInteger(data.pricePaise) ? data.pricePaise : Math.round(price * 100);
       if (!['products', 'cakes'].includes(source) || !name || !Number.isSafeInteger(pricePaise) || pricePaise < 0) continue;
-      const id = text(data.itemId);
+      const id = text(data.itemId) || entry.id;
       const quantity = cakeStock(data);
-      if (!id || id !== entry.id || quantity === null) continue;
+      if (!id || quantity === null) continue;
       const listing = {
         id,
         slug: id,
@@ -73,19 +73,24 @@ export function subscribePublished(collectionName, onData, onError, maximum = 10
   const client = getFirebaseClient();
   if (!client) throw new Error('Public subscriptions require a Firebase connection.');
   const cap = Math.min(100, Math.max(1, maximum));
-  // Seller announcement schemas vary: some use a boolean `published`, others
-  // store a publication status. Keep the query bounded and normalize either.
-  const contentQuery = query(collection(client.db, collectionName), limit(cap));
-  return onSnapshot(contentQuery,
+  // Firestore rules are not filters: each public query must constrain the
+  // same publication field used by its security rule. Seller schemas vary.
+  const states = ['active', 'published'];
+  const documentsByState = new Map(states.map((field) => [field, new Map()]));
+  const stops = states.map((field) => onSnapshot(
+    query(collection(client.db, collectionName), where(field, '==', true), limit(cap)),
     (snapshot) => {
-      const items = snapshot.docs
-        .map((entry) => ({ ...entry.data(), id: entry.id, image: publicImage(entry.data()) }))
-        .filter((item) => item.published === true || item.isPublished === true || item.status === 'published' || item.active === true);
+      const documents = documentsByState.get(field);
+      documents.clear();
+      snapshot.docs.forEach((entry) => documents.set(entry.id, { ...entry.data(), id: entry.id, image: publicImage(entry.data()) }));
+      const merged = new Map(states.flatMap((state) => [...documentsByState.get(state)]));
+      const items = [...merged.values()].filter((item) => item.active === true || item.published === true);
       items.sort((a, b) => (Number(a.displayOrder) || 0) - (Number(b.displayOrder) || 0));
       onData(items);
     },
     scopedError(collectionName, onError),
-  );
+  ));
+  return () => stops.forEach((stop) => stop());
 }
 
 export function subscribePublicSetting(settingName, onData, onError) {

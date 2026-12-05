@@ -43,12 +43,13 @@ test('public visitors read only published content with bounded queries', async (
   await assertFails(getDocs(query(collection(db, 'menuItems'), where('published', '==', true), orderBy('displayOrder'))));
 });
 
-test('public visitors can make a bounded announcement query for seller status schemas', async () => {
+test('published seller announcements can be queried publicly with the published field', async () => {
   await testEnv.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'announcements', 'seller-offer'), {
-    title: 'Offer', message: 'Today only', status: 'published',
+    title: 'Offer', message: 'Today only', published: true,
   }));
   const visitor = testEnv.unauthenticatedContext().firestore();
-  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), limit(100))));
+  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), where('published', '==', true), limit(100))));
+  await assertFails(getDocs(query(collection(visitor, 'announcements'), limit(100))));
   await assertFails(getDocs(collection(visitor, 'announcements')));
 });
 
@@ -63,7 +64,20 @@ test('active seller announcement documents are publicly readable and inactive on
   const visitor = testEnv.unauthenticatedContext().firestore();
   await assertSucceeds(getDoc(doc(visitor, 'announcements', 'offer')));
   await assertFails(getDoc(doc(visitor, 'announcements', 'inactive')));
-  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), limit(100))));
+  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), where('active', '==', true), limit(100))));
+});
+
+test('active gallery photos can be queried publicly while inactive photos stay private', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'gallery', 'shop-front'), { active: true, imageUrl: 'https://res.cloudinary.com/demo/front.jpg', title: 'Shop front' });
+    await setDoc(doc(db, 'gallery', 'private-draft'), { active: false, imageUrl: 'https://res.cloudinary.com/demo/draft.jpg', title: 'Draft' });
+  });
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(visitor, 'gallery', 'shop-front')));
+  await assertFails(getDoc(doc(visitor, 'gallery', 'private-draft')));
+  await assertSucceeds(getDocs(query(collection(visitor, 'gallery'), where('active', '==', true), limit(100))));
+  await assertFails(getDocs(query(collection(visitor, 'gallery'), limit(100))));
 });
 
 test('customers can read live seller catalogue collections but not seller-only records', async () => {
@@ -85,15 +99,15 @@ test('customers can read live seller catalogue collections but not seller-only r
 
 test('seller publishes complete public menu listings; public visitors can read but not write them', async () => {
   const seller = testEnv.authenticatedContext('menu-seller', { seller: true }).firestore();
-  const listing = doc(seller, 'publicMenu', 'latte');
-  const data = { source: 'products', itemId: 'latte', name: 'Latte', price: 180, quantity: 12, isAvailable: true };
+  const listing = doc(seller, 'publicMenu', 'products_latte');
+  const data = { source: 'products', itemId: 'latte', name: 'Latte', price: 180, stockQuantity: 12, isAvailable: true };
   await assertFails(setDoc(listing, { ...data, quantity: '12' }));
   await assertFails(setDoc(listing, { ...data, privateSupplierNote: 'secret' }));
   await assertSucceeds(setDoc(listing, data));
   await assertSucceeds(setDoc(listing, { quantity: 8 }, { merge: true }));
 
   const visitor = testEnv.unauthenticatedContext().firestore();
-  await assertSucceeds(getDoc(doc(visitor, 'publicMenu', 'latte')));
+  await assertSucceeds(getDoc(doc(visitor, 'publicMenu', 'products_latte')));
   await assertSucceeds(getDocs(query(collection(visitor, 'publicMenu'), limit(100))));
   await assertFails(setDoc(doc(visitor, 'publicMenu', 'fake'), data));
 });
