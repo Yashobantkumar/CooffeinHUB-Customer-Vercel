@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { fail, fingerprint } from './domain.js';
+import { exceedsCakeOrderLimit, MAX_CAKE_ORDER_QUANTITY } from '../../shared/cake-category.js';
 
 const collections = { product: 'products', cake: 'cakes' };
 const publicFields = ['name', 'description', 'price', 'isAvailable', 'stockQuantity', 'categoryId', 'category', 'imageUrl', 'image'];
@@ -75,6 +76,9 @@ export async function saveGuestOrder(db, data) {
     const prices = [];
     const items = docs.map((doc, index) => {
       const { type, id, quantity } = checkout.items[index];
+      if (exceedsCakeOrderLimit(doc.data(), type, quantity)) {
+        fail('invalid-argument', `You can order at most ${MAX_CAKE_ORDER_QUANTITY} of a cake per request.`);
+      }
       const item = listing(doc, type);
       const stock = doc.exists ? doc.get('stockQuantity') : null;
       if (!item?.available || (stock != null && stock < quantity)) fail('failed-precondition', 'An item is unavailable in the requested quantity.');

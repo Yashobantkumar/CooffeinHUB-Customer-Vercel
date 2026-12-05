@@ -206,6 +206,18 @@ h3 { font-size: 1.34rem; }
 .selected-cake-mini { display: flex; flex-direction: column; margin-bottom: 16px; padding: 12px 14px; background: #f6efe8; }
 .selected-cake-mini span:first-child { color: var(--brown); font-family: var(--serif); font-size: 1.08rem; }
 .selected-cake-mini span:last-child { color: #7f6d60; font-size: .8rem; }
+.quantity-control { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 16px; }
+.quantity-control > span { color: #4f3b30; font-size: .84rem; font-weight: 600; }
+.quantity-stepper { display: inline-flex; align-items: center; gap: 18px; min-height: 46px; padding: 4px; border: 1px solid #ded2c8; border-radius: 5px; background: #fff; }
+.quantity-stepper button { display: grid; place-items: center; width: 38px; height: 36px; border: 0; border-radius: 4px; color: var(--maroon); background: #f6efe8; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.quantity-stepper button:disabled { color: #a2948a; background: #f7f5f3; cursor: not-allowed; }
+.quantity-stepper output { min-width: 24px; color: var(--ink); font-weight: 700; text-align: center; }
+.quantity-control { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 16px; }
+.quantity-control > span { color: #4f3b30; font-size: .84rem; font-weight: 600; }
+.quantity-stepper { display: inline-flex; align-items: center; gap: 18px; min-height: 46px; padding: 4px; border: 1px solid #ded2c8; border-radius: 5px; background: #fff; }
+.quantity-stepper button { display: grid; place-items: center; width: 38px; height: 36px; border: 0; border-radius: 4px; color: var(--maroon); background: #f6efe8; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.quantity-stepper button:disabled { color: #a2948a; background: #f7f5f3; cursor: not-allowed; }
+.quantity-stepper output { min-width: 24px; color: var(--ink); font-weight: 700; text-align: center; }
 .form-assurance { display: flex; justify-content: center; align-items: center; gap: 7px; margin: 15px 0 0; color: #79685c; font-size: .78rem; text-align: center; }
 .form-assurance svg { flex: 0 0 auto; color: #488269; }
 .form-feedback { margin-block: 12px; padding: 12px 14px; color: #8a3529; border: 1px solid #e9c4b8; border-radius: 4px; background: #fff2ed; font-size: .87rem; }
