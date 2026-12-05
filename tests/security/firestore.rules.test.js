@@ -43,6 +43,29 @@ test('public visitors read only published content with bounded queries', async (
   await assertFails(getDocs(query(collection(db, 'menuItems'), where('published', '==', true), orderBy('displayOrder'))));
 });
 
+test('public visitors can make a bounded announcement query for seller status schemas', async () => {
+  await testEnv.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'announcements', 'seller-offer'), {
+    title: 'Offer', message: 'Today only', status: 'published',
+  }));
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), limit(100))));
+  await assertFails(getDocs(collection(visitor, 'announcements')));
+});
+
+test('active seller announcement documents are publicly readable and inactive ones are hidden', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'announcements', 'offer'), {
+      active: true, body: '10% off on birthday cake for today', title: 'Offer', type: 'offer', createdAt: new Date(),
+    });
+    await setDoc(doc(db, 'announcements', 'inactive'), { active: false, body: 'Old offer', title: 'Old', type: 'offer' });
+  });
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(visitor, 'announcements', 'offer')));
+  await assertFails(getDoc(doc(visitor, 'announcements', 'inactive')));
+  await assertSucceeds(getDocs(query(collection(visitor, 'announcements'), limit(100))));
+});
+
 test('customers can read live seller catalogue collections but not seller-only records', async () => {
   await testEnv.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
@@ -58,6 +81,21 @@ test('customers can read live seller catalogue collections but not seller-only r
   await assertFails(getDoc(doc(db, 'products', 'hidden-latte')));
   await assertSucceeds(getDocs(query(collection(db, 'cakes'), where('isAvailable', '==', true), limit(100))));
   await assertFails(getDocs(collection(db, 'products')));
+});
+
+test('seller publishes complete public menu listings; public visitors can read but not write them', async () => {
+  const seller = testEnv.authenticatedContext('menu-seller', { seller: true }).firestore();
+  const listing = doc(seller, 'publicMenu', 'latte');
+  const data = { source: 'products', itemId: 'latte', name: 'Latte', price: 180, quantity: 12, isAvailable: true };
+  await assertFails(setDoc(listing, { ...data, quantity: '12' }));
+  await assertFails(setDoc(listing, { ...data, privateSupplierNote: 'secret' }));
+  await assertSucceeds(setDoc(listing, data));
+  await assertSucceeds(setDoc(listing, { quantity: 8 }, { merge: true }));
+
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(visitor, 'publicMenu', 'latte')));
+  await assertSucceeds(getDocs(query(collection(visitor, 'publicMenu'), limit(100))));
+  await assertFails(setDoc(doc(visitor, 'publicMenu', 'fake'), data));
 });
 
 test('customer records and private collections stay inaccessible to visitors', async () => {

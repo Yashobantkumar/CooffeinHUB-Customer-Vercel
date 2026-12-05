@@ -13,6 +13,25 @@ service cloud.firestore {
         'createdAt','updatedAt','alt','publicId','seoTitle','seoDescription'
       ]) && request.resource.data.published is bool && request.resource.data.displayOrder is number;
     }
+    // publicMenu is an intentionally public projection of seller-managed
+    // catalogue data. Never copy private seller or customer fields here.
+    function publicMenuSchema() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+        'source','itemId','name','description','price','pricePaise','quantity','stockQuantity',
+        'isAvailable','available','categoryId','category','categoryName','image','imageUrl',
+        'variants','preparationHours','slug','updatedAt'
+      ])
+      && data.source in ['products','cakes']
+      && data.itemId is string && data.itemId.size() > 0 && data.itemId.size() <= 128
+      && data.itemId == resource.id
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+      && ((data.price is number && data.price >= 0) || (data.pricePaise is int && data.pricePaise >= 0))
+      && (('quantity' in data && data.quantity is int && data.quantity >= 0)
+        || ('stockQuantity' in data && data.stockQuantity is int && data.stockQuantity >= 0))
+      && (!('isAvailable' in data) || data.isAvailable is bool)
+      && (!('available' in data) || data.available is bool);
+    }
     function cakeListingAllowed(collection, creating) {
       let data = request.resource.data;
       return collection != 'cakes' || (
@@ -52,15 +71,24 @@ service cloud.firestore {
       );
     }
     match /{collection}/{id} {
-      allow get: if collection in ['menuItems','cakes','gallery','announcements'] && (published() || seller())
+      allow get: if collection == 'publicMenu'
+        || collection == 'announcements' && (seller() || resource.data.active == true || published())
+        || collection in ['menuItems','cakes','gallery'] && (published() || seller())
         || collection == 'categories' && (seller() || resource.data.name is string)
         || collection in ['products','cakes'] && (sellerListingAvailable() || seller());
-      allow list: if collection in ['menuItems','cakes','gallery','announcements'] && (seller() || (bounded() && published()))
+      allow list: if collection == 'publicMenu' && bounded()
+        || collection in ['menuItems','cakes','gallery'] && (seller() || (bounded() && published()))
+        || collection == 'announcements' && (seller() || (bounded() && resource.data.active == true))
         || collection == 'categories' && (seller() || bounded())
         || collection in ['products','cakes'] && (seller() || (bounded() && sellerListingAvailable()));
-      allow create: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller() && publicContentSchema() && cakeListingAllowed(collection, true) && noNewImages();
-      allow update: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller() && publicContentSchema() && cakeListingAllowed(collection, false) && noImageReplacements();
-      allow delete: if collection in ['categories','menuItems','cakes','gallery','announcements'] && seller();
+      allow create: if collection == 'publicMenu' && seller() && publicMenuSchema()
+        || collection in ['categories','menuItems','cakes','gallery'] && seller() && publicContentSchema() && cakeListingAllowed(collection, true) && noNewImages()
+        || collection == 'announcements' && seller() && request.resource.data.keys().hasOnly(['active','title','body','createdAt','type']) && request.resource.data.active is bool;
+      allow update: if collection == 'publicMenu' && seller() && publicMenuSchema()
+        || collection in ['categories','menuItems','cakes','gallery'] && seller() && publicContentSchema() && cakeListingAllowed(collection, false) && noImageReplacements()
+        || collection == 'announcements' && seller() && request.resource.data.keys().hasOnly(['active','title','body','createdAt','type']) && request.resource.data.active is bool;
+      allow delete: if collection == 'publicMenu' && seller()
+        || collection in ['categories','menuItems','cakes','gallery','announcements'] && seller();
     }
     match /settings/{id} {
       allow get: if seller() || (publicSettingsId(id) && published());
