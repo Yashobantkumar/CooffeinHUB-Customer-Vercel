@@ -17,23 +17,16 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
   const client = getFirebaseClient();
   if (!client) throw new Error('Public subscriptions require a Firebase connection.');
   const cap = Math.min(100, Math.max(1, maximum));
-  let productDocs = [];
-  let publicMenuDocs = [];
+  let listingDocs = [];
   let categoryDocs = [];
   const emitCatalog = () => {
     const categories = categoryDocs.map(entry => ({ ...entry.data(), id: entry.id, name: text(entry.data().name) })).filter(category => category.name);
     const categoryNames = new Map(categories.map(category => [category.id, category.name]));
     const catalog = { categories: [], menuItems: [], cakes: [] };
     catalog.categories = categories;
-    const productIds = new Set(productDocs.flatMap(entry => [entry.id, text(entry.data().itemId)]));
-    const publicListings = publicMenuDocs
-      .filter(entry => entry.data().source === 'cakes' || !productIds.has(text(entry.data().itemId) || entry.id))
-      .map(entry => ({ entry, source: entry.data().source }));
-    for (const { entry, source } of [
-      ...productDocs.map(entry => ({ entry, source: 'products' })),
-      ...publicListings,
-    ]) {
+    for (const entry of listingDocs) {
       const data = entry.data();
+      const source = data.source;
       const name = text(data.name);
       const price = Number(data.price);
       const pricePaise = Number.isSafeInteger(data.pricePaise) ? data.pricePaise : Math.round(price * 100);
@@ -61,19 +54,15 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
     }
     onData(catalog);
   };
-  const stopProducts = onSnapshot(query(collection(client.db, 'products'), where('isAvailable', '==', true), limit(cap)), (snapshot) => {
-    productDocs = snapshot.docs;
-    emitCatalog();
-  }, scopedError('products', onError));
-  const stopMenu = onSnapshot(query(collection(client.db, 'publicMenu'), limit(cap)), (snapshot) => {
-    publicMenuDocs = snapshot.docs;
+  const stopListings = onSnapshot(query(collection(client.db, 'publicMenu'), limit(cap)), (snapshot) => {
+    listingDocs = snapshot.docs;
     emitCatalog();
   }, scopedError('publicMenu', onError));
   const stopCategories = onSnapshot(query(collection(client.db, 'categories'), limit(cap)), (snapshot) => {
     categoryDocs = snapshot.docs;
     emitCatalog();
   }, scopedError('categories', onError));
-  return () => { stopProducts(); stopMenu(); stopCategories(); };
+  return () => { stopListings(); stopCategories(); };
 }
 
 export function subscribePublished(collectionName, onData, onError, maximum = 100) {
