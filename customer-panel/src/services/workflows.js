@@ -17,15 +17,13 @@ const messages = {
   'functions/permission-denied': 'This request could not be verified. Please refresh and try again.',
 };
 
-async function callEndpoint(name, payload) {
+export async function callEndpoint(name, payload) {
   try {
     const target = submissionTarget(environment, name);
     const client = getFirebaseClient();
-    const call = target
-      ? httpsCallableFromURL(client.functions, target, { timeout: 30000 })
-      : httpsCallable(client.functions, name, { timeout: 30000 });
-    const result = await call(payload);
-    return result.data;
+    const endpoint = target?.startsWith('/') ? new URL(target, globalThis.location.origin).href : target;
+    const call = endpoint ? httpsCallableFromURL(client.functions, endpoint, { timeout: 60000 }) : httpsCallable(client.functions, name, { timeout: 60000 });
+    return (await call(payload)).data;
   } catch (error) {
     if (messages[error.code]) error.message = messages[error.code];
     throw error;

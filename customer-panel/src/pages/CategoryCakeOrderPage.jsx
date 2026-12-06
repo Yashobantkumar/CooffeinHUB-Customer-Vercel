@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { maxOrderableCakeQuantity } from '../../../shared/cake-category.js';
 import { Navigate, Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CakeSlice, Check } from 'lucide-react';
@@ -14,6 +14,7 @@ export default function CategoryCakeOrderPage() {
   const { slug } = useParams();
   const { cakes, loading } = useCafe();
   const cake = cakes.find(item => item.itemKind === 'category-cake' && (item.slug === slug || item.id === slug));
+  const request = useRef(null);
   const [quantity, setQuantity] = useState(1);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -43,11 +44,13 @@ export default function CategoryCakeOrderPage() {
     }
     setBusy(true);
     try {
-      const result = await guestCall('submitGuestOrder', {
-        requestId: crypto.randomUUID(), customerName: name.trim(), email: email.trim(), phone: phone.trim(),
+      const payload = { customerName: name.trim(), email: email.trim(), phone: phone.trim(),
         orderType, ...(orderType === 'delivery' && { address: address.trim() }), expectedTotalPaise: total,
         items: [{ id: cake.id, type: 'product', quantity: quantityNumber, expectedUnitPaise: cake.pricePaise }],
-      });
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
+      const result = await guestCall('submitGuestOrder', { ...payload, requestId: request.current.id });
       setReference(result.reference);
     } catch (error) {
       setIssue(error.code === 'functions/failed-precondition' || error.code === 'functions/invalid-argument'

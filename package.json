@@ -11,7 +11,7 @@
     "dev": "npm run dev --workspace customer-panel",
     "build": "npm run build --workspace @caffeinhub/functions && npm run build --workspace customer-panel",
     "preview": "npm run preview --workspace customer-panel",
-    "lint": "eslint customer-panel/src functions/src shared customer-panel/scripts scripts tests",
+    "lint": "eslint customer-panel/src customer-panel/api functions/src shared customer-panel/scripts scripts tests",
     "test": "node --test customer-panel/tests/unit/date-time.test.js tests/backend/*.test.js",
     "test:rules": "firebase emulators:exec --project demo-caffeinhub --only firestore \"node --test tests/security/firestore.rules.test.js\"",
     "test:checkout": "firebase emulators:exec --project demo-caffeinhub --only firestore,functions \"node --test --test-force-exit tests/integration/checkout.test.js && node --test --test-force-exit tests/integration/checkout-ui.test.js\"",

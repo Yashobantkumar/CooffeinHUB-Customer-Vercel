@@ -1,6 +1,6 @@
 # CaffeinHub customer panel
 
-Responsive café and bakehouse website with Firestore-managed menu, cakes, gallery, café information and policies. The public menu reads the seller's Firestore collections directly; checkout uses Firebase callables. Additional workflows include customer cake reservation requests, celebration bookings, reviews, and contact enquiries through a standalone Node API with queued email notifications on Firebase Spark. Firebase Cloud Functions v2 remain an optional Blaze deployment. Set `VITE_API_ORIGIN` to the external API HTTPS origin to enable enquiries; see the Spark email launch checklist in the deployment guide.
+Responsive café and bakehouse website with seller-managed public Firestore content. Customer contact enquiries, celebration bookings, cake orders and reviews are validated and stored in private Firestore collections through same-origin Vercel Functions, with seller notifications sent through Formspree. Firebase remains on the Spark plan; no customer accounts, online payment or public tracking are introduced.
 
 ## Start locally
 
@@ -9,8 +9,6 @@ npm install
 npm run dev
 ```
 
-The storefront reads the seller's live `products`, `cakes`, `categories`, and `announcements` from Firebase. Use the local emulators for sample data.
+Use only the `demo-caffeinhub` Firebase emulators for sample data and automated workflows. Do not test with production customer data. See [docs/deployment.md](docs/deployment.md) for Firebase, Vercel and local verification setup, [docs/vercel-email.md](docs/vercel-email.md) for Formspree configuration and limitations, and [docs/backend-contract.md](docs/backend-contract.md) for the shared data contract.
 
-See [docs/deployment.md](docs/deployment.md) for Firebase Emulator Suite, Vercel, App Check, Cloudinary and Resend setup. See [docs/backend-contract.md](docs/backend-contract.md) for the shared customer/seller data model and callable endpoints.
-
-Run `npm run lint`, `npm test`, `npm run test:rules`, `npm run test:integration`, `npm run test:checkout`, and `npm run build` before deployment. All local data and emulator tests use the `demo-caffeinhub` project.
+Run `npm run lint`, `npm test`, `npm run test:rules`, `npm run test:integration`, `npm run test:checkout`, and `npm run build` before deployment. Formspree tests must use mocked requests; only controlled synthetic submissions should be used for actual delivery checks.

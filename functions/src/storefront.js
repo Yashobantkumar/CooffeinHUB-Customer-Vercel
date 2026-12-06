@@ -17,5 +17,5 @@ export const submitGuestOrder = onCall(options, async ({ data }) => {
   }
 });
 
-// Export customer requests and their email workers from the deployed entry point.
-export { submitCakeOrder, submitBooking, submitReview, submitContactMessage, getBookingAvailability, confirmBooking, processEmailJob, retryEmailJobs } from './index.js';
+// Export customer requests from the optional Blaze deployment entry point.
+export { submitCakeOrder, submitBooking, submitReview, submitContactMessage, getBookingAvailability, confirmBooking } from './index.js';
