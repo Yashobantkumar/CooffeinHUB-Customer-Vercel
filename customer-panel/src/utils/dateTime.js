@@ -46,7 +46,9 @@ function scheduleOn(cafe, date) {
   if (closureOn(cafe, date)) return null;
   const special = cafe.specialDates?.[date];
   const day = weekdays[new Date(`${date}T12:00:00Z`).getUTCDay()];
-  const hours = special || cafe.openingHours?.[day];
+  // The seller panel's weekly editor stores `weeklyHours`; retain support for
+  // the older `openingHours` field used by existing café documents.
+  const hours = special || cafe.openingHours?.[day] || cafe.weeklyHours?.[day];
   if (!hours || hours.closed || !isValidTime(hours.open) || !isValidTime(hours.close) || hours.open === hours.close) return null;
   return hours;
 }
