@@ -32,7 +32,7 @@ test('guest menu, repricing, concurrent checkout and seller order documents', as
   const input = { requestId: crypto.randomUUID(), items, customerName: 'Emulator guest', phone: '9999999999', orderType: 'pickup', expectedTotalPaise: 28100 };
   for (const quantity of [0, -1, 1.5, 21]) await assert.rejects(submit({ ...input, items: [{ ...items[0], quantity }] }), { code: 'functions/invalid-argument' });
   await assert.rejects(submit({ ...input, items: [{ ...items[0], id: 'hidden' }] }), { code: 'functions/failed-precondition' });
-  await assert.rejects(submit({ ...input, items: [{ ...items[1], quantity: 4 }] }), { code: 'functions/failed-precondition' });
+  await assert.rejects(submit({ ...input, items: [{ ...items[1], quantity: 4 }] }), { code: 'functions/invalid-argument' });
   await assert.rejects(submit({ ...input, orderType: 'delivery' }), { code: 'functions/invalid-argument' });
   await product.update({ price: 90 });
   await assert.rejects(submit({ ...input, items: items.map(line => ({ ...line, unitPrice: 1 })) }), error =>
@@ -57,7 +57,7 @@ test('guest menu, repricing, concurrent checkout and seller order documents', as
 });
 
 
-test('deployed customer callables accept contact, ratings and bookings and queue private emails', async () => {
+test('deployed customer callables accept submissions and queue one private seller notification', async () => {
   const weekly = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(day => [day, { open: '00:00', close: '23:59', closed: false }]));
   await db.doc('settings/cafe').set({ published: true, openingHours: weekly, closureDates: [], specialDates: {} });
   await db.doc('settings/booking').set({ published: true, enabled: true, leadHours: 24, advanceDays: 90, maxGuests: 10, blockedDates: [], slots: [{ id: 'afternoon', label: 'Afternoon', start: '12:00', end: '14:00', capacity: 10 }] });
@@ -66,9 +66,9 @@ test('deployed customer callables accept contact, ratings and bookings and queue
   assert.equal(availability.slots[0].available, true);
   const common = { name: 'Demo Guest', email: 'guest@example.invalid', phone: '9999999999' };
   for (const [endpoint, collection, fields, recipients] of [
-    ['submitContactMessage', 'contactMessages', { message: 'A local test enquiry.' }, ['owner', 'customer']],
+    ['submitContactMessage', 'contactMessages', { message: 'A local test enquiry.' }, ['owner']],
     ['submitReview', 'reviews', { rating: 4, feedback: 'Local test feedback.' }, ['owner']],
-    ['submitBooking', 'bookings', { eventType: 'birthday', date, timeSlot: 'afternoon', guests: 4, requirements: 'Local test celebration.' }, ['owner', 'customer']],
+    ['submitBooking', 'bookings', { eventType: 'birthday', date, timeSlot: 'afternoon', guests: 4, requirements: 'Local test celebration.' }, ['owner']],
   ]) {
     const payload = { ...common, ...fields, requestId: crypto.randomUUID() };
     const call = httpsCallable(functions, endpoint);

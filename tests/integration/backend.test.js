@@ -1,7 +1,6 @@
-import { spawn } from 'node:child_process';
+import { createApi } from '../../functions/src/api.js';
+import { createEmailWorker } from '../../functions/src/email.js';
 import { once } from 'node:events';
-import { initializeApp as initializeClient, deleteApp } from 'firebase/app';
-import { getFunctions, httpsCallableFromURL } from 'firebase/functions';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,7 +62,7 @@ test('requests persist privately, remain idempotent, recheck price, and enforce 
   assert.equal(submittedOrder.status, 'pending');
   assert.equal((await backend.submit('cake', order, context)).reference, submittedOrder.reference);
   assert.equal((await db.collection('cakeOrders').doc(submittedOrder.reference).get()).data().snapshot.totalPaise, 240000);
-  assert.equal((await db.collection('emailJobs').where('record.reference', '==', submittedOrder.reference).get()).size, 2);
+  assert.equal((await db.collection('emailJobs').where('record.reference', '==', submittedOrder.reference).get()).size, 1);
   await assert.rejects(backend.submit('cake', { ...order, name: 'Different person' }, context), error => error.code === 'already-exists');
 
   await db.collection('cakes').doc('berry-cake').set({ ...cake, variants: [{ ...cake.variants[0], pricePaise: 125000 }] });
@@ -86,21 +85,41 @@ test('requests persist privately, remain idempotent, recheck price, and enforce 
   const enquiry = await backend.submit('contact', { requestId: 'contact-request-id-00000001', name: 'Mira Rao', email: 'mira@example.com', message: 'Could you tell me when the café is open?' }, context);
   assert.equal((await db.collection('contactMessages').doc(enquiry.reference).get()).data().status, 'pending');
 });
-test('Spark API accepts a customer request over HTTP and requires seller access for confirmation', { timeout: 30000 }, async t => {
-  const server = spawn(process.execPath, ['functions/src/server.js', '--local'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  t.after(() => server.kill());
-  const ready = await Promise.race([
-    once(server.stdout, 'data').then(([chunk]) => chunk.toString()),
-    once(server, 'exit').then(([code]) => { throw new Error('API exited ' + code); }),
-  ]);
-  assert.match(ready, /API listening/);
-  const client = initializeClient({ projectId, apiKey: 'local-test' });
-  t.after(() => deleteApp(client));
-  const endpoint = name => httpsCallableFromURL(getFunctions(client), 'http://127.0.0.1:5001/api/' + name);
-  const payload = { requestId: crypto.randomUUID(), name: 'Test Visitor', email: 'demo@example.invalid', message: 'Demo enquiry' };
-  const { data } = await endpoint('submitContactMessage')(payload);
-  assert.equal(data.status, 'pending');
-  assert.deepEqual((await endpoint('submitContactMessage')(payload)).data, data);
-  assert.equal((await db.collection('contactMessages').doc(data.reference).get()).data().message, payload.message);
-  await assert.rejects(endpoint('confirmBooking')({}), { code: 'functions/permission-denied' });
+test('Vercel API stores requests before Formspree and avoids duplicate notifications', async t => {
+  await db.recursiveDelete(db.collection('emailJobs'));
+  await db.recursiveDelete(db.collection('contactMessages'));
+  const notifications = [];
+  const worker = createEmailWorker(db, {
+    endpoint: () => 'https://formspree.io/f/xvkrozbj',
+    fetchImpl: async (url, options) => { notifications.push({ url, payload: JSON.parse(options.body) }); return Response.json({ ok: true }); },
+  });
+  const api = createApi(db, { local: true, env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker });
+  const server = api.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const payload = { requestId: crypto.randomUUID(), name: 'Synthetic Visitor', email: 'synthetic@example.invalid', message: 'Synthetic integration enquiry' };
+  const post = () => fetch(origin + '/api/submitContactMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: payload }) });
+  const first = await post();
+  const body = await first.json();
+  assert.equal(first.status, 200);
+  assert.equal(body.result.status, 'pending');
+  assert.equal((await db.doc(`contactMessages/${body.result.reference}`).get()).exists, true);
+  assert.equal((await db.doc(`emailJobs/${body.result.reference}_submission_owner`).get()).data().status, 'sent');
+  const emailLog = (await db.doc(`emailLogs/${body.result.reference}_submission_owner_1`).get()).data();
+  assert.equal(emailLog.status, 'sent');
+  assert.equal('email' in emailLog, false);
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].url, 'https://formspree.io/f/xvkrozbj');
+  assert.equal(notifications[0].payload._subject, 'CaffeinHub | New Contact Enquiry');
+  assert.equal(notifications[0].payload.email, payload.email);
+  const duplicate = await post();
+  assert.deepEqual(await duplicate.json(), body);
+  assert.equal(notifications.length, 1);
+
+  const secured = createApi(db, { env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker }).listen(0, '127.0.0.1');
+  await once(secured, 'listening');
+  t.after(() => secured.close());
+  const denied = await fetch(`http://127.0.0.1:${secured.address().port}/api/submitContactMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { ...payload, requestId: crypto.randomUUID() } }) });
+  assert.equal(denied.status, 401);
 });

@@ -1,7 +1,3 @@
-﻿import { httpsCallable } from 'firebase/functions';
-import { getFirebaseClient } from '../config/firebase.js';
+import { callEndpoint } from './workflows.js';
 
-export async function guestCall(name, data) {
-  const result = await httpsCallable(getFirebaseClient().functions, name)(data);
-  return result.data;
-}
+export const guestCall = callEndpoint;

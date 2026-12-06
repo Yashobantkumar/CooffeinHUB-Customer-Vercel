@@ -1,5 +1,6 @@
-import { FieldValue } from 'firebase-admin/firestore';
-import { fail, fingerprint } from './domain.js';
+import { queueEmailJobs } from './backend.js';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { fail, fingerprint, digest } from './domain.js';
 import { exceedsCakeOrderLimit, MAX_CAKE_ORDER_QUANTITY } from '../../shared/cake-category.js';
 
 const collections = { product: 'products', cake: 'cakes' };
@@ -35,6 +36,8 @@ export async function readMenu(db) {
 function validate(data) {
   const invalid = message => fail('invalid-argument', message);
   if (!data || !/^[a-zA-Z0-9_-]{16,128}$/.test(text(data.requestId))) invalid('Invalid checkout reference.');
+  const email = text(data.email).toLowerCase();
+  if (data.email !== undefined && (!email || email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))) invalid('Enter a valid email address.');
   const customerName = text(data.customerName);
   const phone = text(data.phone).replace(/[ ()-]/g, '');
   if (!customerName || customerName.length > 100 || !/^(?:\+91)?[6-9]\d{9}$/.test(phone)) invalid('Enter your name and Indian mobile number.');
@@ -56,10 +59,10 @@ function validate(data) {
     if (expectedUnitPaise !== undefined && (!Number.isSafeInteger(expectedUnitPaise) || expectedUnitPaise < 0)) invalid('Review the item price.');
     return { id, type, quantity, ...(expectedUnitPaise !== undefined && { expectedUnitPaise }) };
   });
-  return { customerName, phone, orderType, address, expectedTotalPaise, items };
+  return { customerName, phone, orderType, address, expectedTotalPaise, items, ...(email && { email }) };
 }
 
-export async function saveGuestOrder(db, data) {
+export async function saveGuestOrder(db, data, { ip = 'unknown' } = {}) {
   const checkout = validate(data);
   const hash = fingerprint(checkout);
   const receipt = db.collection('idempotencyKeys').doc('guest-' + text(data.requestId));
@@ -71,6 +74,10 @@ export async function saveGuestOrder(db, data) {
       if (prior.get('hash') !== hash) fail('already-exists', 'This checkout reference was used for another order.');
       return prior.get('result');
     }
+    const clock = Date.now();
+    const limiter = db.collection('rateLimits').doc(digest(`ip:${ip}:${Math.floor(clock / 3600000)}`));
+    const count = (await tx.get(limiter)).data()?.count || 0;
+    if (count >= 30) fail('resource-exhausted', 'Too many requests. Please try again later.');
     const docs = await tx.getAll(...checkout.items.map(line => db.collection(collections[line.type]).doc(line.id)));
     let total = 0;
     const prices = [];
@@ -94,10 +101,18 @@ export async function saveGuestOrder(db, data) {
       if (stock != null) tx.update(doc.ref, { stockQuantity: stock - items[index].quantity });
     }
     const result = { reference: order.id, status: 'pending' };
-    tx.create(order, { customerName: checkout.customerName, customerPhone: checkout.phone, orderType: checkout.orderType,
+    tx.create(order, { customerName: checkout.customerName, customerPhone: checkout.phone, ...(checkout.email && { email: checkout.email }), orderType: checkout.orderType,
       ...(checkout.address && { deliveryAddress: checkout.address }), items, totalAmount: total / 100,
       createdAt: FieldValue.serverTimestamp(), status: 'pending' });
     tx.create(receipt, { hash, result });
+    tx.set(limiter, { count: count + 1, expiresAt: Timestamp.fromMillis(clock + 7200000) });
+    if (checkout.email && target === 'cakeOrders') {
+      queueEmailJobs(db, tx, { ...result, name: checkout.customerName, email: checkout.email, phone: checkout.phone,
+        message: items.map(item => `${item.name} x ${item.quantity}`).join('\n'),
+        instructions: `${checkout.orderType}${checkout.address ? ': ' + checkout.address : ''}`,
+        snapshot: { cakeName: items.map(item => item.name).join(', '), quantity: items.reduce((sum, item) => sum + item.quantity, 0), totalPaise: total },
+      }, 'cake', order.id);
+    }
     return result;
   });
 }

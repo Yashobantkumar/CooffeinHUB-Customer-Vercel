@@ -1,5 +1,6 @@
 export function submissionTarget({ useEmulators, plan = 'spark', apiOrigin }, name) {
   if (useEmulators) return null;
+  if (plan === 'spark') return `/api/${name}`;
   if (apiOrigin) {
     const origin = new URL(apiOrigin);
     if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) {

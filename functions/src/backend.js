@@ -7,17 +7,21 @@ const object = (snapshot) => snapshot.exists ? snapshot.data() : null;
 const capacityId = (date, slot) => `${date}_${slot}`;
 const stamp = () => FieldValue.serverTimestamp();
 
-export function createBackend(db, { now = Date.now } = {}) {
-  function jobs(transaction, record, kind, id, { confirmation = false } = {}) {
-    const recipients = kind === 'review' ? ['owner'] : confirmation ? ['customer'] : ['owner', 'customer'];
-    for (const audience of recipients) {
-      const jobId = `${id}_${confirmation ? 'confirmation' : 'submission'}_${audience}`;
-      transaction.create(db.collection('emailJobs').doc(jobId), {
-        kind, audience, confirmation, record, status: 'pending', attempts: 0,
-        createdAt: stamp(), firstQueuedAt: Timestamp.fromMillis(now()), nextAttemptAt: Timestamp.fromMillis(now()),
-      });
-    }
+export function queueEmailJobs(db, transaction, record, kind, id, { confirmation = false, now = Date.now } = {}) {
+  // Formspree free notifications are seller-only. Confirmation requests remain in Firestore.
+  if (confirmation) return;
+  const recipients = ['owner'];
+  for (const audience of recipients) {
+    const jobId = `${id}_${confirmation ? 'confirmation' : 'submission'}_${audience}`;
+    transaction.create(db.collection('emailJobs').doc(jobId), {
+      kind, audience, confirmation: false, status: 'pending', attempts: 0,
+      record: { ...record, submittedAt: new Date(now()).toISOString() },
+      createdAt: stamp(), firstQueuedAt: Timestamp.fromMillis(now()), nextAttemptAt: Timestamp.fromMillis(now()),
+    });
   }
+}
+
+export function createBackend(db, { now = Date.now } = {}) {
 
   async function rateReads(transaction, kind, email, ip, clock) {
     const hour = Math.floor(clock / 3600000);
@@ -73,7 +77,7 @@ export function createBackend(db, { now = Date.now } = {}) {
       transaction.create(key, { payloadHash, result, createdAt: stamp(), kind });
       limits.forEach(({ ref, count }) => transaction.set(ref, { count: count + 1, expiresAt: Timestamp.fromMillis(clock + 7200000) }));
       // Timestamp sentinels are not nested into email record payloads.
-      jobs(transaction, { ...fields, ...result, ...(calculated.snapshot ? { snapshot: calculated.snapshot } : {}), ...(calculated.slotSnapshot ? { slotSnapshot: calculated.slotSnapshot } : {}) }, kind, id);
+      queueEmailJobs(db, transaction, { ...fields, ...result, ...(calculated.snapshot ? { snapshot: calculated.snapshot } : {}), ...(calculated.slotSnapshot ? { slotSnapshot: calculated.slotSnapshot } : {}) }, kind, id, { now });
       return result;
     });
   }
@@ -134,7 +138,7 @@ export function createBackend(db, { now = Date.now } = {}) {
       transaction.update(bookingRef, { status: 'confirmed', confirmedAt: stamp(), confirmedBy: auth.uid, updatedAt: stamp() });
       transaction.create(key, { payloadHash, result, kind: 'confirm', createdAt: stamp() });
       const { createdAt: _created, updatedAt: _updated, ...emailRecord } = booking;
-      jobs(transaction, { ...emailRecord, status: 'confirmed' }, 'booking', booking.reference, { confirmation: true });
+      queueEmailJobs(db, transaction, { ...emailRecord, status: 'confirmed' }, 'booking', booking.reference, { confirmation: true, now });
       return result;
     });
   }
