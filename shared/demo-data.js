@@ -18,7 +18,6 @@ const images = {
   celebration: photo('photo-1511795409834-ef04bbd61622', 'Illustrative intimate celebration table'),
 };
 
-const openingHours = Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => [day, { open: '08:00', close: '22:00', closed: false }]));
 const variant = (id, label, weightKg, flavour, pricePaise, eggless = true) => ({ id, label, weightKg, flavour, eggless, pricePaise, available: true });
 
 export const demoData = {
@@ -45,13 +44,6 @@ export const demoData = {
     heroEyebrow: 'Freshly brewed. Lovingly baked.',
     footerTagline: 'Warm bread & slow brewed coffees.',
     established: 2021,
-    openingHours,
-    weeklyHours: openingHours,
-    hoursLabel: 'Monday – Sunday · 8:00 AM – 10:00 PM',
-    freshBakeTimes: ['08:30', '15:30'],
-    specialDates: {},
-    manualStatus: 'auto',
-    closureDates: [],
     amenities: ['Freshly baked daily', 'A cozy corner', 'Made with care'],
     demoNotice: 'Design preview: sample café information, prices, ratings, and illustrative stock photography.',
   },

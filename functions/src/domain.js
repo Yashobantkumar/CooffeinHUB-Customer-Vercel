@@ -72,26 +72,7 @@ export function normalizePayload(kind, data) {
   return out;
 }
 
-function hoursOn(cafe, date) {
-  if ((cafe.closureDates || []).includes(date)) return null;
-  const key = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(`${date}T12:00:00Z`).getUTCDay()];
-  const hours = Object.prototype.hasOwnProperty.call(cafe.specialDates || {}, date) ? cafe.specialDates[date] : cafe.openingHours?.[key];
-  if (!hours || hours.closed || !isTime(hours.open) || !isTime(hours.close) || hours.open === hours.close) return null;
-  const start = businessTimestamp(date, hours.open);
-  const end = businessTimestamp(hours.close < hours.open ? shiftDate(date, 1) : date, hours.close);
-  return { start, end };
-}
-export function withinOpeningHours(cafe, date, startTime, endTime = startTime) {
-  if ((cafe.closureDates || []).includes(date)) return false;
-  const start = businessTimestamp(date, startTime);
-  const end = businessTimestamp(endTime < startTime ? shiftDate(date, 1) : date, endTime);
-  if (endTime < startTime && (cafe.closureDates || []).includes(shiftDate(date, 1))) return false;
-  return [date, shiftDate(date, -1)].some((day) => {
-    const window = hoursOn(cafe, day);
-    return window && start >= window.start && start < window.end && end <= window.end;
-  });
-}
-export function validateCake(data, cake, cafe, now) {
+export function validateCake(data, cake, now) {
   if (!cake || cake.isPublished === false || cake.published === false || (cake.published !== true && cake.isAvailable !== true) || cake.available === false || cake.isAvailable === false) fail('failed-precondition', 'This cake is currently unavailable.');
   if (cakeStock(cake) !== null && data.quantity > cakeStock(cake)) fail('failed-precondition', 'The requested cake quantity is no longer available.');
   const variant = availableCakeVariants(cake).find(v => v.id === data.variantId);
@@ -103,7 +84,6 @@ export function validateCake(data, cake, cafe, now) {
   const requiredAt = businessTimestamp(data.date, data.time);
   if (requiredAt <= now || requiredAt < now + preparationHours * 3600000) fail('failed-precondition', `Please allow at least ${preparationHours} hours to prepare this cake.`);
   if (data.date > shiftDate(dateInIndia(now), 365)) fail('invalid-argument', 'Choose a date within the next year.');
-  if (!cafe || !withinOpeningHours(cafe, data.date, data.time)) fail('failed-precondition', 'Choose a delivery time within our opening hours.');
   return { totalPaise, unitPricePaise: variant.pricePaise, requiredAt, snapshot: {
     cakeId: data.cakeId, cakeName: String(cake.name || cake.title || ''), variantId: variant.id, variantLabel: String(variant.label || ''),
     weightKg: variant.weightKg ?? null, flavour: String(variant.flavour || ''), eggless: typeof variant.eggless === 'boolean' ? variant.eggless : null,
@@ -111,9 +91,9 @@ export function validateCake(data, cake, cafe, now) {
   } };
 }
 
-export function bookingSlot(data, settings, cafe, now, { confirmation = false } = {}) {
+export function bookingSlot(data, settings, now, { confirmation = false } = {}) {
   if (!settings?.enabled) fail('failed-precondition', 'Celebration requests are currently unavailable.');
-  if ((settings.blockedDates || []).includes(data.date) || (cafe?.closureDates || []).includes(data.date)) fail('failed-precondition', 'This date is unavailable.');
+  if ((settings.blockedDates || []).includes(data.date)) fail('failed-precondition', 'This date is unavailable.');
   const slot = settings.slots?.find((s) => s.id === data.timeSlot);
   if (!slot || !isTime(slot.start) || !isTime(slot.end) || slot.start === slot.end || !Number.isSafeInteger(slot.capacity) || slot.capacity < 1) fail('failed-precondition', 'This time slot is unavailable.');
   const start = businessTimestamp(data.date, slot.start);
@@ -122,7 +102,6 @@ export function bookingSlot(data, settings, cafe, now, { confirmation = false } 
   if (start <= now || (!confirmation && start < now + leadHours * 3600000)) fail('failed-precondition', `Please allow at least ${leadHours} hours before your celebration.`);
   if (data.date > shiftDate(dateInIndia(now), advanceDays)) fail('failed-precondition', `Bookings open ${advanceDays} days in advance.`);
   if (data.guests > (Number.isSafeInteger(settings.maxGuests) ? settings.maxGuests : 25) || data.guests > slot.capacity) fail('resource-exhausted', 'The guest count exceeds this slot’s capacity.');
-  if (!cafe || !withinOpeningHours(cafe, data.date, slot.start, slot.end)) fail('failed-precondition', 'This slot falls outside our opening hours.');
   return slot;
 }
 export function assertCapacity(used, guests, capacity) {

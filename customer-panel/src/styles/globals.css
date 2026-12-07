@@ -64,7 +64,6 @@ h3 { font-size: 1.34rem; }
 .hero-copy h1 span { display: block; }
 .hero-copy > p { max-width: 450px; color: var(--muted); font-size: clamp(1rem, 1.22vw, 1.13rem); line-height: 1.8; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 28px; }
-.hero-status { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 25px; color: #77685f; font-size: .81rem; }
 .cafe-status { display: inline-flex; align-items: center; gap: 7px; color: #705f55; font-size: .83rem; }
 .cafe-status > span { width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
 .cafe-status.is-open > span { background: #3d8e67; box-shadow: 0 0 0 3px #3d8e671b; }
@@ -381,11 +380,11 @@ h3 { font-size: 1.34rem; }
 .contact-quick-links small { color: #827267; font-size: .74rem; font-weight: 400; }
 .contact-info-card { padding: clamp(20px, 4vw, 35px); border: 1px solid #ebdfd5; background: #f5eee7; }
 .contact-info-card h2 { margin-block: 6px 17px; }
-.address-block, .hours-block { display: flex; align-items: flex-start; gap: 12px; padding: 14px; margin-bottom: 10px; background: #fffdf9; }
-.address-block > svg, .hours-block > svg { flex: 0 0 auto; width: 18px; color: var(--terracotta); }
-.address-block > div, .hours-block > div { flex: 1; }
-.address-block > div > span, .hours-block > div > span:first-child { color: #97786a; font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
-.address-block p, .hours-block p { margin: 4px 0; color: #514137; font-size: .87rem; }
+.address-block { display: flex; align-items: flex-start; gap: 12px; padding: 14px; margin-bottom: 10px; background: #fffdf9; }
+.address-block > svg { flex: 0 0 auto; width: 18px; color: var(--terracotta); }
+.address-block > div { flex: 1; }
+.address-block > div > span { color: #97786a; font-size: .64rem; font-weight: 700; letter-spacing: .12em; }
+.address-block p { margin: 4px 0; color: #514137; font-size: .87rem; }
 .hours-row { display: flex; justify-content: space-between; gap: 12px; padding-block: 5px; border-top: 1px solid #f1e9e1; color: #645349; font-size: .8rem; }
 .contact-amenities { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
 .contact-amenities span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 20px; color: #65534a; background: #eee4da; font-size: .73rem; }
@@ -486,7 +485,6 @@ h3 { font-size: 1.34rem; }
   .hero-copy > p { font-size: .96rem; }
   .hero-actions { margin-top: 20px; }
   .hero-actions .button { flex: 1; padding-inline: 10px; font-size: .82rem; }
-  .hero-status { margin-top: 17px; }
   .hero-image { width: calc(100% - 8px); min-height: 0; aspect-ratio: 1.28; margin-left: 8px; }
   .hero-image > img, .hero-image > .image-placeholder { border-top-right-radius: 90px; }
   .hero-image::after { top: 10px; right: -8px; bottom: -9px; left: 9px; border-top-right-radius: 95px; }

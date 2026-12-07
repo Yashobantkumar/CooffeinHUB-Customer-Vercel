@@ -52,20 +52,19 @@ export function createBackend(db, { now = Date.now } = {}) {
       }
       let calculated = {};
       if (kind === 'cake') {
-        const [cake, cafe, listing] = await Promise.all([transaction.get(db.collection('cakes').doc(data.cakeId)), transaction.get(db.collection('settings').doc('cafe')), transaction.get(db.collection('publicMenu').doc(`cakes_${data.cakeId}`))]);
+        const [cake, listing] = await Promise.all([transaction.get(db.collection('cakes').doc(data.cakeId)), transaction.get(db.collection('publicMenu').doc(`cakes_${data.cakeId}`))]);
         const record = object(cake);
         const publicListing = object(listing);
         const listed = publicListing?.source === 'cakes' && publicListing.itemId === data.cakeId;
-        calculated = validateCake(data, record && listed && record.published !== false && record.isPublished !== false ? { ...record, published: true } : record, object(cafe), clock);
+        calculated = validateCake(data, record && listed && record.published !== false && record.isPublished !== false ? { ...record, published: true } : record, clock);
         calculated.requiredAt = Timestamp.fromMillis(calculated.requiredAt);
       }
       if (kind === 'booking') {
-        const [settings, cafe, capacity] = await Promise.all([
+        const [settings, capacity] = await Promise.all([
           transaction.get(db.collection('settings').doc('booking')),
-          transaction.get(db.collection('settings').doc('cafe')),
           transaction.get(db.collection('bookingCapacities').doc(capacityId(data.date, data.timeSlot))),
         ]);
-        const slot = bookingSlot(data, object(settings), object(cafe), clock);
+        const slot = bookingSlot(data, object(settings), clock);
         assertCapacity(object(capacity)?.guests || 0, data.guests, slot.capacity);
         calculated.slotSnapshot = { id: slot.id, label: slot.label || slot.id, start: slot.start, end: slot.end, capacity: slot.capacity };
       }
@@ -93,7 +92,7 @@ export function createBackend(db, { now = Date.now } = {}) {
       transaction.set(ref, { count: (old?.count || 0) + 1, expiresAt: Timestamp.fromMillis(clock + 3600000) });
     });
     return db.runTransaction(async (transaction) => {
-      const [booking, cafe] = await Promise.all([transaction.get(db.collection('settings').doc('booking')), transaction.get(db.collection('settings').doc('cafe'))]);
+      const booking = await transaction.get(db.collection('settings').doc('booking'));
       const settings = object(booking);
       const slots = (settings?.slots || []).filter((slot) => typeof slot.id === 'string' && /^[\w-]{1,80}$/.test(slot.id)).slice(0, 30);
       const capacities = await Promise.all(slots.map((slot) => transaction.get(db.collection('bookingCapacities').doc(capacityId(date, slot.id)))));
@@ -101,7 +100,7 @@ export function createBackend(db, { now = Date.now } = {}) {
         date, timezone: 'Asia/Kolkata',
         slots: slots.map((slot, index) => {
           let eligible = true;
-          try { bookingSlot({ date, timeSlot: slot.id, guests: 1 }, settings, object(cafe), clock); } catch { eligible = false; }
+          try { bookingSlot({ date, timeSlot: slot.id, guests: 1 }, settings, clock); } catch { eligible = false; }
           const used = object(capacities[index])?.guests ?? 0;
           const remaining = eligible && Number.isSafeInteger(used) && used >= 0 ? Math.max(0, slot.capacity - used) : 0;
           return { id: slot.id, label: slot.label || slot.id, start: slot.start || '', end: slot.end || '', available: remaining > 0, remaining };
@@ -117,8 +116,8 @@ export function createBackend(db, { now = Date.now } = {}) {
     const key = db.collection('idempotencyKeys').doc(digest(`confirm:${auth.uid}:${raw.requestId}`));
     const payloadHash = fingerprint({ bookingId: raw.bookingId });
     return db.runTransaction(async (transaction) => {
-      const [priorSnapshot, bookingSnapshot, settingsSnapshot, cafeSnapshot] = await Promise.all([
-        transaction.get(key), transaction.get(bookingRef), transaction.get(db.collection('settings').doc('booking')), transaction.get(db.collection('settings').doc('cafe')),
+      const [priorSnapshot, bookingSnapshot, settingsSnapshot] = await Promise.all([
+        transaction.get(key), transaction.get(bookingRef), transaction.get(db.collection('settings').doc('booking')),
       ]);
       const prior = object(priorSnapshot);
       if (prior) {
@@ -130,7 +129,7 @@ export function createBackend(db, { now = Date.now } = {}) {
       const result = { reference: booking.reference, status: 'confirmed' };
       if (booking.status === 'confirmed') return result;
       if (booking.status !== 'pending') fail('failed-precondition', 'Only pending requests can be confirmed.');
-      const slot = bookingSlot(booking, object(settingsSnapshot), object(cafeSnapshot), now(), { confirmation: true });
+      const slot = bookingSlot(booking, object(settingsSnapshot), now(), { confirmation: true });
       const counter = db.collection('bookingCapacities').doc(capacityId(booking.date, booking.timeSlot));
       const used = object(await transaction.get(counter))?.guests ?? 0;
       const guests = assertCapacity(used, booking.guests, slot.capacity);

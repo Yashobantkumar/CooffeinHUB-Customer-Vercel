@@ -119,8 +119,7 @@ export async function generate() {
   }).join('');
   const rating = data.ratingSummary;
   if (rating?.published === true && Number.isFinite(rating.average) && rating.count > 0) pages.find(page => page.route === '/reviews').content += paragraph(`Selected customer rating: ${rating.average} out of 5, from ${rating.count} featured ratings. This selection does not represent every submitted review.`);
-  const hours = Object.entries(cafe.openingHours || {}).map(([day, value]) => `<li>${escape(day)}: ${value.closed ? 'Closed' : `${escape(value.open)}–${escape(value.close)}`}</li>`).join('');
-  add('/contact', `Visit & contact us${location}`, `Find ${brand} contact details, opening hours and directions.`, `${cafeContent}${cafe.phone ? `<p><a href="tel:${escape(cafe.phone.replace(/[^+\d]/g, ''))}">${escape(cafe.phone)}</a></p>` : ''}${cafe.email ? `<p><a href="mailto:${escape(cafe.email)}">${escape(cafe.email)}</a></p>` : ''}${link(getCafeMap(cafe).directions, 'Get directions')}${hours ? `<h2>Opening hours</h2><p>Times are in Asia/Kolkata. Special dates and temporary closures may apply.</p><ul>${hours}</ul>` : ''}`);
+  add('/contact', `Visit & contact us${location}`, `Find ${brand} contact details and directions.`, `${cafeContent}${cafe.phone ? `<p><a href="tel:${escape(cafe.phone.replace(/[^+\d]/g, ''))}">${escape(cafe.phone)}</a></p>` : ''}${cafe.email ? `<p><a href="mailto:${escape(cafe.email)}">${escape(cafe.email)}</a></p>` : ''}${link(getCafeMap(cafe).directions, 'Get directions')}`);
   for (const [route, key, title] of [['/privacy', 'privacy', 'Privacy policy'], ['/terms', 'terms', 'Terms & conditions'], ['/cancellation', 'cancellation', 'Cancellation policy']]) {
     const policy = data.policies?.[key];
     add(route, policy?.title || title, `${title} for ${brand}.`, paragraphs(policy?.body) || '<p>The café has not published this policy yet. Please contact the team before submitting personal information.</p>', { noindex: !policy?.body });

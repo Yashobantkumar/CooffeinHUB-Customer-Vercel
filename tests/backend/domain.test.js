@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DomainError, assertCapacity, businessTimestamp, fingerprint, isDate, normalizePayload, validateCake, withinOpeningHours } from '../../functions/src/domain.js';
+import { DomainError, assertCapacity, bookingSlot, businessTimestamp, fingerprint, isDate, normalizePayload, validateCake } from '../../functions/src/domain.js';
 
 const common = { requestId: 'a-request-id-that-is-long-enough', name: 'Aarav Sharma', email: 'aarav@example.com' };
-const cafe = { closureDates: [], openingHours: { sat: { open: '08:00', close: '22:00' }, sun: { open: '08:00', close: '22:00' } } };
 
 test('calendar date parser rejects impossible dates and India date boundaries are explicit', () => {
   assert.equal(isDate('2026-02-29'), false);
@@ -23,13 +22,16 @@ test('customer cake payload normalizes fields and rejects a malformed email', ()
 test('cake requests use current integer paise and return an updated total on price change', () => {
   const data = { cakeId: 'berry-cake', variantId: 'one-kilo', quantity: 2, expectedTotalPaise: 240000, date: '2026-11-29', time: '12:00' };
   const cake = { id: 'berry-cake', name: 'Berry cake', published: true, variants: [{ id: 'one-kilo', label: '1 kg', weightKg: 1, eggless: true, pricePaise: 130000, available: true }] };
-  assert.throws(() => validateCake(data, cake, cafe, Date.parse('2026-11-28T06:00:00.000Z')), error => error.details.updatedTotalPaise === 260000);
+  assert.throws(() => validateCake(data, cake, Date.parse('2026-11-28T06:00:00.000Z')), error => error.details.updatedTotalPaise === 260000);
 });
 
-test('opening intervals include overnight time and stop at closures', () => {
-  const overnight = { closureDates: [], openingHours: { fri: { open: '20:00', close: '02:00' } } };
-  assert.equal(withinOpeningHours(overnight, '2026-11-27', '23:00', '01:00'), true);
-  assert.equal(withinOpeningHours({ ...overnight, closureDates: ['2026-11-28'] }, '2026-11-27', '23:00', '01:00'), false);
+test('cake and celebration requests are not filtered by café opening hours', () => {
+  const now = Date.parse('2026-11-28T06:00:00.000Z');
+  const cake = { name: 'Berry cake', published: true, price: 600, stock: 2, isAvailable: true };
+  const cakeRequest = { cakeId: 'berry-cake', variantId: 'listed-cake', quantity: 1, expectedTotalPaise: 60000, date: '2026-11-29', time: '23:00' };
+  assert.equal(validateCake(cakeRequest, cake, now).totalPaise, 60000);
+  const settings = { enabled: true, leadHours: 0, advanceDays: 90, maxGuests: 5, blockedDates: [], slots: [{ id: 'late', start: '23:00', end: '23:30', capacity: 5 }] };
+  assert.equal(bookingSlot({ date: '2026-11-29', timeSlot: 'late', guests: 2 }, settings, now).id, 'late');
 });
 
 test('capacity checks prevent overbooking and count guests', () => {

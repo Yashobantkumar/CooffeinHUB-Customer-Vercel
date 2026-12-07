@@ -1,5 +1,5 @@
 import { availableCakeVariants, cakeStock } from '../../../shared/cake-options.js';
-import { businessDateTime, isCafeOpenAt, validateBookingDate, validateCakeDate } from './dateTime.js';
+import { validateBookingDate, validateCakeDate } from './dateTime.js';
 
 export const normalizePhone = (value = '') => String(value).replace(/[\s()-]/g, '');
 export const isValidEmail = (value = '') => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -27,7 +27,7 @@ export function validateReview(values) {
   return errors;
 }
 
-export function validateCakeOrder(values, cake, now = new Date(), cafe = null) {
+export function validateCakeOrder(values, cake, now = new Date()) {
   const errors = contactFields(values);
   const variant = availableCakeVariants(cake).find((entry) => entry.id === values.variantId);
   if (!cake || cake.published !== true || cake.available === false) errors.cakeId = 'Please select an available cake.';
@@ -36,18 +36,17 @@ export function validateCakeOrder(values, cake, now = new Date(), cafe = null) {
   if (cakeStock(cake) !== null && Number(values.quantity) > cakeStock(cake)) errors.quantity = 'The requested quantity exceeds the available stock.';
   const dateError = validateCakeDate(values.date, values.time, cake?.preparationHours ?? 24, now);
   if (dateError) errors.date = dateError;
-  else if (cafe && !isCafeOpenAt(cafe, businessDateTime(values.date, values.time), false)) errors.time = 'Please choose a delivery time within the café opening hours.';
   if ((values.message || '').length > 100) errors.message = 'Please keep the cake message within 100 characters.';
   if ((values.instructions || '').length > 2000) errors.instructions = 'Please keep instructions within 2,000 characters.';
   return errors;
 }
 
-export function validateBooking(values, settings, cafe, now = new Date()) {
+export function validateBooking(values, settings, now = new Date()) {
   const errors = contactFields(values);
   if (!['birthday', 'party', 'celebration'].includes(values.eventType)) errors.eventType = 'Please choose an occasion.';
   const slot = settings?.slots?.find((entry) => entry.id === values.timeSlot);
   if (!slot) errors.timeSlot = 'Please choose an available time slot.';
-  const dateError = validateBookingDate(values.date, slot?.start, settings, cafe, now);
+  const dateError = validateBookingDate(values.date, slot?.start, settings, now);
   if (dateError) errors.date = dateError;
   const max = Math.min(Number(settings?.maxGuests) || 25, Number(slot?.capacity) || 25);
   if (!Number.isInteger(Number(values.guests)) || Number(values.guests) < 1 || Number(values.guests) > max) errors.guests = `Please choose between 1 and ${max} guests.`;

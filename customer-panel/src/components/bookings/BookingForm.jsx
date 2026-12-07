@@ -26,7 +26,7 @@ import SEOHead from '../seo/SEOHead.jsx';
 
 export default function BookingForm({ eventType: initialEventType = 'birthday', embedded = false }) {
 
-  const { cafe, booking } = useCafe(); const { setBookingDraft, setLastSubmission } = useDraft(); const { notify } = useToast(); const navigate = useNavigate();
+  const { booking } = useCafe(); const { setBookingDraft, setLastSubmission } = useDraft(); const { notify } = useToast(); const navigate = useNavigate();
 
   const [eventType, setEventType] = useState(initialEventType);
 
@@ -86,7 +86,7 @@ export default function BookingForm({ eventType: initialEventType = 'birthday', 
 
     }
 
-    const current = validateBooking({ ...values, eventType }, booking, cafe);
+    const current = validateBooking({ ...values, eventType }, booking);
 
     const slot = slots.find(item => item.id === values.timeSlot);
 

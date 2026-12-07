@@ -16,13 +16,12 @@ test('seller-priced cakes open ordering without fabricated weight or egg options
 
 test('cake requests recheck seller stock and price on the server', () => {
   const cake = { name: 'Listed cake', price: 600, stock: 2, isAvailable: true };
-  const cafe = { openingHours: { sat: { open: '08:00', close: '22:00' } } };
   const request = { cakeId: 'listed', variantId: 'listed-cake', quantity: 2, expectedTotalPaise: 120000, date: '2026-11-28', time: '12:00' };
   const now = businessTimestamp('2026-11-26', '10:00');
-  assert.equal(validateCake(request, cake, cafe, now).totalPaise, 120000);
-  assert.throws(() => validateCake(request, { ...cake, stock: 1 }, cafe, now), /quantity/);
-  assert.throws(() => validateCake(request, { ...cake, price: 650 }, cafe, now), /price/);
-  assert.throws(() => validateCake(request, { ...cake, published: false }, cafe, now), /unavailable/);
+  assert.equal(validateCake(request, cake, now).totalPaise, 120000);
+  assert.throws(() => validateCake(request, { ...cake, stock: 1 }, now), /quantity/);
+  assert.throws(() => validateCake(request, { ...cake, price: 650 }, now), /price/);
+  assert.throws(() => validateCake(request, { ...cake, published: false }, now), /unavailable/);
 });
 
 test('seller gallery URL fields become renderable image objects', () => {
