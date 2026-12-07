@@ -40,12 +40,13 @@ function fields(job) {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined && value !== null && value !== ''));
 }
 
-export function formspreePayload(job) {
+export function formspreePayload(job, { fallbackEmail } = {}) {
   const data = fields(job);
-  return { ...data, _subject: subjects[job.kind], email: job.record.email };
+  const replyTo = job.record.email || fallbackEmail;
+  return { ...data, _subject: subjects[job.kind], ...(replyTo && { email: replyTo }) };
 }
 
-export function createEmailWorker(db, { endpoint = () => process.env.FORMSPREE_ENDPOINT, fetchImpl = fetch, timeoutMs = 10000 } = {}) {
+export function createEmailWorker(db, { endpoint = () => process.env.FORMSPREE_ENDPOINT, fallbackEmail = () => process.env.OWNER_EMAIL, fetchImpl = fetch, timeoutMs = 10000 } = {}) {
   async function process(id) {
     const ref = db.collection('emailJobs').doc(id);
     const job = await db.runTransaction(async transaction => {
@@ -76,7 +77,7 @@ export function createEmailWorker(db, { endpoint = () => process.env.FORMSPREE_E
     try {
       const response = await fetchImpl(url, {
         method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify(formspreePayload(job)), signal: controller.signal,
+        body: JSON.stringify(formspreePayload(job, { fallbackEmail: fallbackEmail() })), signal: controller.signal,
       });
       if (response.status === 429) {
         await ref.update({ status: 'failed', errorCode: 'quota-or-rate-limit', updatedAt: FieldValue.serverTimestamp() });

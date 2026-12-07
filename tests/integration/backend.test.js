@@ -91,6 +91,7 @@ test('Vercel API stores requests before Formspree and avoids duplicate notificat
   const notifications = [];
   const worker = createEmailWorker(db, {
     endpoint: () => 'https://formspree.io/f/xvkrozbj',
+    fallbackEmail: () => 'seller@example.invalid',
     fetchImpl: async (url, options) => { notifications.push({ url, payload: JSON.parse(options.body) }); return Response.json({ ok: true }); },
   });
   const api = createApi(db, { local: true, env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker });
@@ -140,6 +141,26 @@ test('Vercel API stores requests before Formspree and avoids duplicate notificat
   assert.equal(notifications[1].payload.Quantity, 2);
   assert.equal(notifications[1].payload['Special instructions'], 'Synthetic seller email test');
   assert.equal(notifications[1].payload.email, cakeOrder.email);
+
+  await db.collection('cakes').doc('guest-checkout-cake').set({ name: 'Guest Checkout Cake', price: 900, isAvailable: true, stockQuantity: 4 });
+  const guestCakeOrder = {
+    requestId: crypto.randomUUID(), customerName: 'Synthetic Guest Checkout', phone: '9999999999', orderType: 'pickup',
+    expectedTotalPaise: 90000, items: [{ id: 'guest-checkout-cake', type: 'cake', quantity: 1, expectedUnitPaise: 90000 }],
+  };
+  const guestCakeResponse = await fetch(origin + '/api/submitGuestOrder', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: guestCakeOrder }),
+  });
+  const guestCakeBody = await guestCakeResponse.json();
+  assert.equal(guestCakeResponse.status, 200);
+  assert.equal((await db.doc(`cakeOrders/${guestCakeBody.result.reference}`).get()).get('status'), 'pending');
+  assert.equal((await db.doc(`emailJobs/${guestCakeBody.result.reference}_submission_owner`).get()).get('status'), 'sent');
+  assert.equal(notifications.length, 3);
+  assert.equal(notifications[2].payload._subject, 'CaffeinHub | New Cake Order');
+  assert.equal(notifications[2].payload['Cake name'], 'Guest Checkout Cake');
+  assert.equal(notifications[2].payload['Customer name'], 'Synthetic Guest Checkout');
+  assert.equal(notifications[2].payload['Phone number'], '9999999999');
+  assert.equal(notifications[2].payload.email, 'seller@example.invalid');
+  assert.equal(Object.hasOwn(notifications[2].payload, 'Customer email'), false);
 
   const secured = createApi(db, { env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker }).listen(0, '127.0.0.1');
   await once(secured, 'listening');

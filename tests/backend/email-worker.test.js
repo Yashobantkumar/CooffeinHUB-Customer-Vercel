@@ -46,10 +46,32 @@ test('cake order notification includes the seller action details and routes repl
   assert.equal(payload['Order status'], 'pending');
 });
 
+test('seller cake notification does not require a customer email address', () => {
+  const payload = formspreePayload({
+    ...job('cake'),
+    record: { ...job('cake').record, email: undefined, name: 'Synthetic Guest', phone: '9999999999', snapshot: { cakeName: 'Vanilla Cake', quantity: 1, totalPaise: 90000 } },
+  });
+  assert.equal(payload._subject, 'CaffeinHub | New Cake Order');
+  assert.equal(payload['Cake name'], 'Vanilla Cake');
+  assert.equal(payload['Customer name'], 'Synthetic Guest');
+  assert.equal(payload['Phone number'], '9999999999');
+  assert.equal(Object.hasOwn(payload, 'email'), false);
+  assert.equal(Object.hasOwn(payload, 'Customer email'), false);
+});
+
+test('guest cake notification uses the configured seller address for Formspree email validation', () => {
+  const payload = formspreePayload({
+    ...job('cake'),
+    record: { ...job('cake').record, email: undefined, name: 'Synthetic Guest', snapshot: { cakeName: 'Vanilla Cake', quantity: 1, totalPaise: 90000 } },
+  }, { fallbackEmail: 'seller@example.invalid' });
+  assert.equal(payload.email, 'seller@example.invalid');
+  assert.equal(Object.hasOwn(payload, 'Customer email'), false);
+});
+
 test('notification POST validates response and records success without logging customer data', async () => {
   const db = memoryDb(job('booking'));
   let request;
-  const worker = createEmailWorker(db,{endpoint:()=> 'https://formspree.io/f/xvkrozbj',fetchImpl:async (url,options)=>{request={url,options};return {ok:true,status:200,json:async()=>({ok:true})};}});
+  const worker = createEmailWorker(db,{endpoint:()=> 'https://formspree.io/f/xvkrozbj',fallbackEmail:()=> 'seller@example.invalid',fetchImpl:async (url,options)=>{request={url,options};return {ok:true,status:200,json:async()=>({ok:true})};}});
   assert.deepEqual(await worker.process('EN-TEST_submission_owner'),{status:'sent'});
   assert.equal(db.state.status,'sent');
   assert.equal(request.url,'https://formspree.io/f/xvkrozbj');

@@ -106,8 +106,8 @@ export async function saveGuestOrder(db, data, { ip = 'unknown' } = {}) {
       createdAt: FieldValue.serverTimestamp(), status: 'pending' });
     tx.create(receipt, { hash, result });
     tx.set(limiter, { count: count + 1, expiresAt: Timestamp.fromMillis(clock + 7200000) });
-    if (checkout.email && target === 'cakeOrders') {
-      queueEmailJobs(db, tx, { ...result, name: checkout.customerName, email: checkout.email, phone: checkout.phone,
+    if (target === 'cakeOrders') {
+      queueEmailJobs(db, tx, { ...result, name: checkout.customerName, ...(checkout.email && { email: checkout.email }), phone: checkout.phone,
         message: items.map(item => `${item.name} x ${item.quantity}`).join('\n'),
         instructions: `${checkout.orderType}${checkout.address ? ': ' + checkout.address : ''}`,
         snapshot: { cakeName: items.map(item => item.name).join(', '), quantity: items.reduce((sum, item) => sum + item.quantity, 0), totalPaise: total },
