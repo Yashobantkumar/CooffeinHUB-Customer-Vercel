@@ -1,7 +1,7 @@
 import { queueEmailJobs } from './backend.js';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { fail, fingerprint, digest } from './domain.js';
-import { exceedsCakeOrderLimit, MAX_CAKE_ORDER_QUANTITY } from '../../shared/cake-category.js';
+import { exceedsCakeOrderLimit, isCakeCategory, MAX_CAKE_ORDER_QUANTITY } from '../../shared/cake-category.js';
 
 const collections = { product: 'products', cake: 'cakes' };
 const publicFields = ['name', 'description', 'price', 'isAvailable', 'stockQuantity', 'categoryId', 'category', 'imageUrl', 'image'];
@@ -79,6 +79,17 @@ export async function saveGuestOrder(db, data, { ip = 'unknown' } = {}) {
     const count = (await tx.get(limiter)).data()?.count || 0;
     if (count >= 30) fail('resource-exhausted', 'Too many requests. Please try again later.');
     const docs = await tx.getAll(...checkout.items.map(line => db.collection(collections[line.type]).doc(line.id)));
+    const productCategoryIds = [...new Set(docs.flatMap((doc, index) => {
+      if (checkout.items[index].type !== 'product') return [];
+      const category = doc.data()?.category;
+      return [doc.get('categoryId'), typeof category === 'string' ? category : category?.id]
+        .filter(value => typeof value === 'string' && value.trim());
+    }))];
+    const categoryDocs = productCategoryIds.length
+      ? await tx.getAll(...productCategoryIds.map(id => db.collection('categories').doc(id)))
+      : [];
+    const categories = categoryDocs.filter(doc => doc.exists).map(doc => ({ id: doc.id, ...doc.data() }));
+    const cakeLines = docs.map((doc, index) => checkout.items[index].type === 'cake' || isCakeCategory(doc.data(), categories));
     let total = 0;
     const prices = [];
     const items = docs.map((doc, index) => {
@@ -106,11 +117,13 @@ export async function saveGuestOrder(db, data, { ip = 'unknown' } = {}) {
       createdAt: FieldValue.serverTimestamp(), status: 'pending' });
     tx.create(receipt, { hash, result });
     tx.set(limiter, { count: count + 1, expiresAt: Timestamp.fromMillis(clock + 7200000) });
-    if (target === 'cakeOrders') {
+    if (cakeLines.some(Boolean)) {
+      const cakeItems = items.filter((_, index) => cakeLines[index]);
+      const cakeTotalPaise = items.reduce((sum, item, index) => sum + (cakeLines[index] ? prices[index].pricePaise * item.quantity : 0), 0);
       queueEmailJobs(db, tx, { ...result, name: checkout.customerName, ...(checkout.email && { email: checkout.email }), phone: checkout.phone,
         message: items.map(item => `${item.name} x ${item.quantity}`).join('\n'),
         instructions: `${checkout.orderType}${checkout.address ? ': ' + checkout.address : ''}`,
-        snapshot: { cakeName: items.map(item => item.name).join(', '), quantity: items.reduce((sum, item) => sum + item.quantity, 0), totalPaise: total },
+        snapshot: { cakeName: cakeItems.map(item => item.name).join(', '), quantity: cakeItems.reduce((sum, item) => sum + item.quantity, 0), totalPaise: cakeTotalPaise },
       }, 'cake', order.id);
     }
     return result;

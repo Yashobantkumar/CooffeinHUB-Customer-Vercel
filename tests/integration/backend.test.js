@@ -162,6 +162,29 @@ test('Vercel API stores requests before Formspree and avoids duplicate notificat
   assert.equal(notifications[2].payload.email, 'seller@example.invalid');
   assert.equal(Object.hasOwn(notifications[2].payload, 'Customer email'), false);
 
+  await db.collection('categories').doc('seller-cakes-category').set({ name: 'Cakes' });
+  await db.collection('products').doc('seller-category-cake').set({
+    name: 'Black Forest Cake', price: 750, isAvailable: true, stockQuantity: 3, categoryId: 'seller-cakes-category',
+  });
+  const categoryCakeOrder = {
+    requestId: crypto.randomUUID(), customerName: 'Synthetic Category Cake Guest', email: 'guest@example.invalid', phone: '9999999999',
+    orderType: 'pickup', expectedTotalPaise: 75000,
+    // This mirrors CategoryCakeOrderPage, which submits a cake-category listing as a product.
+    items: [{ id: 'seller-category-cake', type: 'product', quantity: 1, expectedUnitPaise: 75000 }],
+  };
+  const categoryCakeResponse = await fetch(origin + '/api/submitGuestOrder', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: categoryCakeOrder }),
+  });
+  const categoryCakeBody = await categoryCakeResponse.json();
+  assert.equal(categoryCakeResponse.status, 200);
+  assert.equal((await db.doc(`orders/${categoryCakeBody.result.reference}`).get()).get('status'), 'pending');
+  assert.equal((await db.doc(`emailJobs/${categoryCakeBody.result.reference}_submission_owner`).get()).get('status'), 'sent');
+  assert.equal(notifications.length, 4);
+  assert.equal(notifications[3].payload._subject, 'CaffeinHub | New Cake Order');
+  assert.equal(notifications[3].payload['Cake name'], 'Black Forest Cake');
+  assert.equal(notifications[3].payload.Quantity, 1);
+  assert.equal(notifications[3].payload.email, categoryCakeOrder.email);
+
   const secured = createApi(db, { env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker }).listen(0, '127.0.0.1');
   await once(secured, 'listening');
   t.after(() => secured.close());
