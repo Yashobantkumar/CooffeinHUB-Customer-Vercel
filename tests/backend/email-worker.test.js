@@ -20,6 +20,32 @@ test('Formspree notification payload includes dynamic subject and validated repl
   assert.equal(payload['Review or feedback'], 'Lovely');
 });
 
+test('cake order notification includes the seller action details and routes replies to the customer', () => {
+  const payload = formspreePayload({
+    ...job('cake'),
+    record: {
+      ...job('cake').record,
+      reference: 'CA-TEST', date: '2026-12-20', time: '15:30', instructions: 'Write Happy Birthday',
+      snapshot: { cakeName: 'Chocolate Cake', weight: '1 kg', flavour: 'Chocolate', variantLabel: '1 kg · Eggless', eggless: true, quantity: 2, totalPaise: 240000 },
+    },
+  });
+  assert.equal(payload._subject, 'CaffeinHub | New Cake Order');
+  assert.equal(payload.email, 'customer@example.invalid');
+  assert.equal(payload['Submission type'], 'Cake order');
+  assert.equal(payload['Reference ID'], 'CA-TEST');
+  assert.equal(payload['Cake name'], 'Chocolate Cake');
+  assert.equal(payload.Weight, '1 kg');
+  assert.equal(payload.Flavour, 'Chocolate');
+  assert.equal(payload.Variant, '1 kg · Eggless');
+  assert.equal(payload['Egg preference'], 'Eggless');
+  assert.equal(payload.Quantity, 2);
+  assert.equal(payload.Price, 'INR 2400.00');
+  assert.equal(payload['Required date'], '2026-12-20');
+  assert.equal(payload['Required time'], '15:30');
+  assert.equal(payload['Special instructions'], 'Write Happy Birthday');
+  assert.equal(payload['Order status'], 'pending');
+});
+
 test('notification POST validates response and records success without logging customer data', async () => {
   const db = memoryDb(job('booking'));
   let request;

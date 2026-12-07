@@ -117,6 +117,30 @@ test('Vercel API stores requests before Formspree and avoids duplicate notificat
   assert.deepEqual(await duplicate.json(), body);
   assert.equal(notifications.length, 1);
 
+  await db.collection('cakes').doc('email-test-cake').set({
+    published: true, available: true, name: 'Email Test Cake', preparationHours: 24,
+    variants: [{ id: 'one-kg', label: '1 kg', weightKg: 1, flavour: 'Chocolate', eggless: true, pricePaise: 120000, available: true }],
+  });
+  await db.collection('publicMenu').doc('cakes_email-test-cake').set({ source: 'cakes', itemId: 'email-test-cake', name: 'Email Test Cake', price: 1200, quantity: 5 });
+  const cakeOrder = {
+    requestId: crypto.randomUUID(), name: 'Synthetic Cake Customer', email: 'cake-customer@example.invalid', phone: '9999999999',
+    cakeId: 'email-test-cake', variantId: 'one-kg', quantity: 2, date: futureDate, time: '15:30',
+    instructions: 'Synthetic seller email test', expectedTotalPaise: 240000,
+  };
+  const cakeResponse = await fetch(origin + '/api/submitCakeOrder', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: cakeOrder }),
+  });
+  const cakeBody = await cakeResponse.json();
+  assert.equal(cakeResponse.status, 200);
+  assert.equal((await db.doc(`cakeOrders/${cakeBody.result.reference}`).get()).get('status'), 'pending');
+  assert.equal((await db.doc(`emailJobs/${cakeBody.result.reference}_submission_owner`).get()).get('status'), 'sent');
+  assert.equal(notifications.length, 2);
+  assert.equal(notifications[1].payload._subject, 'CaffeinHub | New Cake Order');
+  assert.equal(notifications[1].payload['Cake name'], 'Email Test Cake');
+  assert.equal(notifications[1].payload.Quantity, 2);
+  assert.equal(notifications[1].payload['Special instructions'], 'Synthetic seller email test');
+  assert.equal(notifications[1].payload.email, cakeOrder.email);
+
   const secured = createApi(db, { env: { FORMSPREE_ENDPOINT: 'https://formspree.io/f/xvkrozbj' }, worker }).listen(0, '127.0.0.1');
   await once(secured, 'listening');
   t.after(() => secured.close());
