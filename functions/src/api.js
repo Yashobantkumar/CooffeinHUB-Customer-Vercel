@@ -24,6 +24,7 @@ export function createApi(db, { env = process.env, local = false, worker = creat
     submitContactMessage: (data, context) => backend.submit('contact', data, context),
     getBookingAvailability: (data, context) => backend.availability(data, context),
     confirmBooking: (data, context) => backend.confirm(data, context),
+    getPublicReviews: () => backend.publicReviews(),
     saveCakeVariants: async (data, context) => {
       if (context.auth?.token?.seller !== true) throw Object.assign(new Error('Seller access required.'), { code: 'permission-denied' });
       const { cakeId, variants } = data || {};

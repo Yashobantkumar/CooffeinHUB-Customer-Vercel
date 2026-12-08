@@ -63,12 +63,15 @@ Use the Firebase callable SDK with httpsCallableFromURL and the API origin follo
 | submitContactMessage | name,email,phone?,message | `{reference,status:'pending'}` |
 | getBookingAvailability | date (YYYY-MM-DD), no requestId | `{date,timezone,slots:[{id,label,start,end,available,remaining}]}` |
 | confirmBooking | bookingId (private Firestore doc id), requestId; authenticated seller only | `{reference,status:'confirmed'}` |
+| getPublicReviews | no payload; App Check required | `{reviews:[{reference,name,rating,feedback,createdAt}],total,average}` for seller-accepted reviews only |
 
 Dates are ISO calendar dates, times `HH:mm`. Validation failures use `invalid-argument` with `details.fieldErrors`. A changed cake price produces `failed-precondition` with `details.updatedTotalPaise`; the client must show that total and obtain a new deliberate submit, using a new requestId. `resource-exhausted` denotes capacity or abuse limits. `failed-precondition` also covers disabled booking, unavailable products, and blocked dates. No public order lookup exists.
 
 ## Private records and seller integration
 
 `cakeOrders`, `bookings`, `reviews`, `contactMessages` contain customer PII and are unreadable by public clients. Seller accounts require a trusted Admin-issued custom claim `seller:true`; never let users grant their own claim. Sellers may read these collections. All customer creation and booking status mutation happens through trusted functions. `confirmBooking` re-reads the booking, public settings and shared `bookingCapacities` counter in a transaction, adds guest count only once, and atomically queues the confirmation email. Do not directly edit capacity counters or booking status from a future seller panel. Cancellation/rescheduling must be implemented as a new transaction that releases/moves capacity; it is intentionally not exposed by direct Firestore writes.
+
+`getPublicReviews` reads the private `reviews` collection on the server and projects only records whose status is `accepted`. The response excludes email and all other private fields. The public client must never query `reviews` directly.
 
 `idempotencyKeys`, `rateLimits`, `bookingCapacities`, `emailJobs`, and `emailLogs` are private server-managed collections. Sellers may inspect email job status but cannot mutate jobs directly. Customer submissions atomically persist the record, its idempotency result and email jobs. An email failure cannot erase a request. References identify enquiries and are not confirmation or tracking credentials.
 

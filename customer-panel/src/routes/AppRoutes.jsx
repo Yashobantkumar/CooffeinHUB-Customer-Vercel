@@ -35,6 +35,7 @@ const router = createBrowserRouter([{ element: <PageLayout />, children: [
   { path: '/bookings/birthday', element: <BirthdayBookingPage /> }, { path: '/bookings/party', element: <PartyBookingPage /> },
   { path: '/booking/summary', element: <BookingSummaryPage /> }, { path: '/booking/success', element: <BookingSuccessPage /> },
   { path: '/gallery', element: <GalleryPage /> }, { path: '/reviews', element: <ReviewsPage /> },
+  { path: '/reviews/all', element: <ReviewsPage /> },
   { path: '/reviews/write', element: <WriteReviewPage /> }, { path: '/reviews/success', element: <ReviewSuccessPage /> },
   { path: '/contact', element: <ContactPage /> }, { path: '/about', element: <AboutPage /> },
   { path: '/search', element: <SearchPage /> }, { path: '/privacy', element: <PolicyPage /> },

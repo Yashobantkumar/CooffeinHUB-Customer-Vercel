@@ -23,6 +23,24 @@ export function queueEmailJobs(db, transaction, record, kind, id, { confirmation
 
 export function createBackend(db, { now = Date.now } = {}) {
 
+  async function publicReviews() {
+    const snapshot = await db.collection('reviews').where('status', '==', 'accepted').get();
+    const reviews = snapshot.docs.map((entry) => {
+      const review = entry.data();
+      return {
+        reference: typeof review.reference === 'string' ? review.reference : entry.id,
+        name: typeof review.name === 'string' ? review.name : 'Customer',
+        rating: Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5 ? review.rating : null,
+        feedback: typeof review.feedback === 'string' ? review.feedback : '',
+        createdAt: review.createdAt?.toDate?.().toISOString?.() || null,
+      };
+    }).filter((review) => review.rating !== null)
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    const total = reviews.length;
+    const average = total ? Math.round(reviews.reduce((sum, review) => sum + review.rating, 0) / total * 10) / 10 : 0;
+    return { reviews, total, average };
+  }
+
   async function rateReads(transaction, kind, email, ip, clock) {
     const hour = Math.floor(clock / 3600000);
     const limits = [
@@ -141,7 +159,7 @@ export function createBackend(db, { now = Date.now } = {}) {
       return result;
     });
   }
-  return { submit, availability, confirm };
+  return { submit, availability, confirm, publicReviews };
 }
 
 export { dateInIndia };
