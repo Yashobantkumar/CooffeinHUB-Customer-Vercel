@@ -43,7 +43,10 @@ export function createApi(db, { env = process.env, local = false, worker = creat
     const handler = handlers[req.params.name];
     if (!handler) return res.status(404).json({ error: 'Not found' });
     try {
-      if (!local) {
+      // Accepted customer ratings are already public by design. Keep this
+      // read-only, filtered response available even when browser App Check
+      // cannot mint a token; all submissions and seller actions stay checked.
+      if (!local && req.params.name !== 'getPublicReviews') {
         const token = req.get('X-Firebase-AppCheck');
         if (!token) return res.status(401).json({ error: { status: 'UNAUTHENTICATED', message: 'App verification is required.' } });
         try { await getAppCheck().verifyToken(token); }

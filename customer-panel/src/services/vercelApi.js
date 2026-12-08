@@ -8,9 +8,11 @@ const statusCodes = {
 };
 
 export async function callVercelApi(endpoint, payload, token, fetchImpl = fetch) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['X-Firebase-AppCheck'] = token;
   const response = await fetchImpl(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Firebase-AppCheck': token },
+    headers,
     body: JSON.stringify({ data: payload }),
     signal: AbortSignal.timeout(60000),
   });

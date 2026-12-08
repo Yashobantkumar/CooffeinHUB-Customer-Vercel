@@ -190,4 +190,7 @@ test('Vercel API stores requests before Formspree and avoids duplicate notificat
   t.after(() => secured.close());
   const denied = await fetch(`http://127.0.0.1:${secured.address().port}/api/submitContactMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { ...payload, requestId: crypto.randomUUID() } }) });
   assert.equal(denied.status, 401);
+  const publicReviews = await fetch(`http://127.0.0.1:${secured.address().port}/api/getPublicReviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: {} }) });
+  assert.equal(publicReviews.status, 200);
+  assert.deepEqual(await publicReviews.json(), { result: { reviews: [], total: 0, average: 0 } });
 });
