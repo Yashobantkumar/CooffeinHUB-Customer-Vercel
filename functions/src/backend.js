@@ -25,7 +25,11 @@ export function createBackend(db, { now = Date.now } = {}) {
 
   async function publicReviews() {
     const snapshot = await db.collection('reviews').where('status', '==', 'accepted').get();
-    const reviews = snapshot.docs.map((entry) => {
+    const reviews = snapshot.docs.filter((entry) => {
+      const reference = entry.data().reference;
+      return !entry.id.toLowerCase().startsWith('demo-')
+        && !(typeof reference === 'string' && reference.toLowerCase().startsWith('demo-'));
+    }).map((entry) => {
       const review = entry.data();
       return {
         reference: typeof review.reference === 'string' ? review.reference : entry.id,
