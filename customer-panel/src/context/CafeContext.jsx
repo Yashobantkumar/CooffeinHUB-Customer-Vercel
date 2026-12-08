@@ -60,6 +60,12 @@ export function CafeProvider({ children }) {
       }, (settingError) => {
         if (alive) console.warn('Could not load public café settings from Firestore.', settingError);
       }));
+      unsubscribe.push(subscribePublicSetting('ratingSummary', (ratingSummary) => {
+        if (!alive) return;
+        setData((previous) => ({ ...previous, ratingSummary }));
+      }, (settingError) => {
+        if (alive) console.warn('Could not load public customer ratings from Firestore.', settingError);
+      }));
     } catch (error) {
       fail(error);
     }
