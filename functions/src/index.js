@@ -12,7 +12,7 @@ const cloudKey = defineSecret('CLOUDINARY_API_KEY');
 const cloudSecret = defineSecret('CLOUDINARY_API_SECRET');
 const callableOptions = { region, enforceAppCheck: !emulator, maxInstances: 10, timeoutSeconds: 30, memory: '256MiB' };
 
-export const { saveCakeVariants, uploadSellerImage, submitCakeOrder, submitBooking, submitReview, submitContactMessage, getBookingAvailability, confirmBooking } = createCallables(db, {
+export const { saveCakeVariants, uploadSellerImage, submitCakeOrder, submitBooking, submitReview, submitContactMessage, getBookingAvailability, confirmBooking, getPublicReviews } = createCallables(db, {
   callableOptions, cloudSecrets: [cloudKey, cloudSecret],
   cloudConfig: () => ({ cloud: cloud.value(), key: cloudKey.value(), secret: cloudSecret.value() }),
 });

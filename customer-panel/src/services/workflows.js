@@ -44,3 +44,5 @@ export async function getBookingAvailability(date) {
   const selectedDate = typeof date === 'string' ? date : date.date;
   return callEndpoint('getBookingAvailability', { date: selectedDate });
 }
+
+export const getPublicReviews = () => callEndpoint('getPublicReviews');
