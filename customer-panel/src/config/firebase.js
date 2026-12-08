@@ -20,7 +20,9 @@ export function getFirebaseClient() {
   }
   const existing = getApps().find((app) => app.name === '[DEFAULT]');
   const app = existing || initializeApp(config);
-  const appCheck = existing ? null : initializePublicAppCheck(app);
+  // Reuse an existing App Check instance when the default Firebase app was
+  // initialized before this client module (for example after a hot reload).
+  const appCheck = initializePublicAppCheck(app);
   const db = getFirestore(app);
   const functions = getFunctions(app, environment.region);
   if (environment.useEmulators && !existing) {

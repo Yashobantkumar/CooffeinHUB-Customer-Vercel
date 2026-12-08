@@ -109,6 +109,7 @@ export async function generate() {
     ['/bookings/party', 'Party bookings', 'Tell us about your occasion and preferred date. The café will confirm availability by email.'],
     ['/gallery', 'A look around', 'Explore our café gallery and fresh bakes.'],
     ['/reviews', 'Featured customer ratings', 'Read our selected customer rating summary and share your experience.'],
+    ['/reviews/all', 'Customer reviews', 'Read ratings and notes accepted by the café team.'],
     ['/about', `Our story`, cafe.story || cafe.description || `Learn more about ${brand}.`],
   ]) add(route, title, description, paragraph(description), { noindex: /^\/bookings\//.test(route) });
   const galleryPage = pages.find(page => page.route === '/gallery');

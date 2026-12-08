@@ -1,8 +1,9 @@
-import { httpsCallable, httpsCallableFromURL } from 'firebase/functions';
+import { httpsCallable } from 'firebase/functions';
 import { getToken } from 'firebase/app-check';
 import { getFirebaseClient } from '../config/firebase.js';
 import { environment } from '../config/environment.js';
 import { submissionTarget } from '../config/submission.js';
+import { callVercelApi } from './vercelApi.js';
 
 export function createRequestId() {
   return globalThis.crypto.randomUUID();
@@ -22,8 +23,15 @@ export async function callEndpoint(name, payload) {
   try {
     const target = submissionTarget(environment, name);
     const client = getFirebaseClient();
-    const endpoint = target?.startsWith('/') ? new URL(target, globalThis.location.origin).href : target;
-    const call = endpoint ? httpsCallableFromURL(client.functions, endpoint, { timeout: 60000 }) : httpsCallable(client.functions, name, { timeout: 60000 });
+    if (target) {
+      if (!client.appCheck) {
+        throw Object.assign(new Error('App verification is not configured for this site.'), { code: 'functions/unauthenticated' });
+      }
+      const token = (await getToken(client.appCheck)).token;
+      const endpoint = target.startsWith('/') ? new URL(target, globalThis.location.origin).href : target;
+      return await callVercelApi(endpoint, payload, token);
+    }
+    const call = httpsCallable(client.functions, name, { timeout: 60000 });
     return (await call(payload)).data;
   } catch (error) {
     if (messages[error.code]) error.message = messages[error.code];
@@ -47,9 +55,5 @@ export async function getBookingAvailability(date) {
 }
 
 export async function getPublicReviews() {
-  // Functions resolves its App Check provider asynchronously. Warm it before
-  // the first public review request so the callable includes its App Check token.
-  const { appCheck } = getFirebaseClient();
-  if (appCheck) await getToken(appCheck);
   return callEndpoint('getPublicReviews');
 }
