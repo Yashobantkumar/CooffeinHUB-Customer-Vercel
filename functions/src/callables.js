@@ -53,7 +53,7 @@ export function createCallables(db, { callableOptions, cloudConfig, cloudSecrets
   const submitContactMessage = callable((request) => deliver(backend.submit('contact', request.data, context(request))));
   const getBookingAvailability = callable((request) => backend.availability(request.data, context(request)));
   const confirmBooking = callable((request) => backend.confirm(request.data, context(request)));
-  const getPublicReviews = callable(() => backend.publicReviews());
+  const getPublicReviews = callable(() => backend.publicReviews(), { enforceAppCheck: false });
   const getGuestMenu = callable(() => readMenu(db));
   const submitGuestOrder = callable(request => deliver(saveGuestOrder(db, request.data, context(request))));
   return { getGuestMenu, submitGuestOrder, saveCakeVariants, uploadSellerImage, submitCakeOrder, submitBooking, submitReview, submitContactMessage, getBookingAvailability, confirmBooking, getPublicReviews };

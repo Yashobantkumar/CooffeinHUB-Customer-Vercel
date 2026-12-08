@@ -24,10 +24,11 @@ export async function callEndpoint(name, payload) {
     const target = submissionTarget(environment, name);
     const client = getFirebaseClient();
     if (target) {
-      if (!client.appCheck) {
+      const publicRead = name === 'getPublicReviews';
+      if (!client.appCheck && !publicRead) {
         throw Object.assign(new Error('App verification is not configured for this site.'), { code: 'functions/unauthenticated' });
       }
-      const token = (await getToken(client.appCheck)).token;
+      const token = publicRead ? null : (await getToken(client.appCheck)).token;
       const endpoint = target.startsWith('/') ? new URL(target, globalThis.location.origin).href : target;
       return await callVercelApi(endpoint, payload, token);
     }
