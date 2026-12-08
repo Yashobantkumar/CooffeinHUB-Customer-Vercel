@@ -1,4 +1,5 @@
 import { httpsCallable, httpsCallableFromURL } from 'firebase/functions';
+import { getToken } from 'firebase/app-check';
 import { getFirebaseClient } from '../config/firebase.js';
 import { environment } from '../config/environment.js';
 import { submissionTarget } from '../config/submission.js';
@@ -45,4 +46,10 @@ export async function getBookingAvailability(date) {
   return callEndpoint('getBookingAvailability', { date: selectedDate });
 }
 
-export const getPublicReviews = () => callEndpoint('getPublicReviews');
+export async function getPublicReviews() {
+  // Functions resolves its App Check provider asynchronously. Warm it before
+  // the first public review request so the callable includes its App Check token.
+  const { appCheck } = getFirebaseClient();
+  if (appCheck) await getToken(appCheck);
+  return callEndpoint('getPublicReviews');
+}
