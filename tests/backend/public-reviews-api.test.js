@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApi } from '../../functions/src/api.js';
 
-test('public accepted ratings exclude demo fixtures while private submissions require App Check', async (t) => {
+test('public accepted ratings exclude demo fixtures and customer submissions bypass App Check', async (t) => {
   const db = {
     collection: (name) => {
       assert.equal(name, 'reviews');
@@ -35,8 +35,18 @@ test('public accepted ratings exclude demo fixtures while private submissions re
     },
   });
 
-  const privateSubmission = await fetch(`${origin}/api/submitReview`, {
+  // Invalid form data reaches backend validation, proving customer routes are
+  // no longer rejected at the App Check gate before processing.
+  for (const name of ['submitCakeOrder', 'submitBooking', 'submitReview', 'submitContactMessage', 'getBookingAvailability']) {
+    const submission = await fetch(`${origin}/api/${name}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: {} }),
+    });
+    assert.equal(submission.status, 400, `${name} should reach backend validation`);
+  }
+
+  // Seller mutation routes still require App Check before seller auth.
+  const sellerMutation = await fetch(`${origin}/api/saveCakeVariants`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: {} }),
   });
-  assert.equal(privateSubmission.status, 401);
+  assert.equal(sellerMutation.status, 401);
 });

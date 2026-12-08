@@ -9,6 +9,19 @@ export function createRequestId() {
   return globalThis.crypto.randomUUID();
 }
 
+// Customer forms are anonymous by design. App Check's browser reCAPTCHA
+// provider has been failing to mint tokens on the production domain, which
+// prevented requests from ever reaching the validated, rate-limited backend.
+// Seller operations remain protected; these are the public customer routes.
+const publicCustomerEndpoints = new Set([
+  'submitCakeOrder',
+  'submitBooking',
+  'submitReview',
+  'submitContactMessage',
+  'getBookingAvailability',
+  'getPublicReviews',
+]);
+
 const messages = {
   'functions/not-found': 'The submission service is not available yet. Please contact the café directly or try again later.',
   'functions/internal': 'The café could not receive this request right now. Please try again shortly. If it continues, contact the café directly.',
@@ -24,11 +37,11 @@ export async function callEndpoint(name, payload) {
     const target = submissionTarget(environment, name);
     const client = getFirebaseClient();
     if (target) {
-      const publicRead = name === 'getPublicReviews';
-      if (!client.appCheck && !publicRead) {
+      const requiresAppCheck = !publicCustomerEndpoints.has(name);
+      if (!client.appCheck && requiresAppCheck) {
         throw Object.assign(new Error('App verification is not configured for this site.'), { code: 'functions/unauthenticated' });
       }
-      const token = publicRead ? null : (await getToken(client.appCheck)).token;
+      const token = requiresAppCheck ? (await getToken(client.appCheck)).token : null;
       const endpoint = target.startsWith('/') ? new URL(target, globalThis.location.origin).href : target;
       return await callVercelApi(endpoint, payload, token);
     }
