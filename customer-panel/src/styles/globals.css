@@ -186,6 +186,9 @@ h3 { font-size: 1.34rem; }
 .form-page > .eyebrow { margin-top: 26px; }
 .form-page > h1 { margin-top: 9px; }
 .page-intro { max-width: 630px; margin-block: 11px 25px; color: var(--muted); }
+.direct-contact-note { display: flex; align-items: center; gap: 7px; margin: -12px 0 22px; color: var(--muted); font-size: .88rem; }
+.direct-contact-note svg { flex: 0 0 auto; color: var(--terracotta); }
+.direct-contact-note a { color: var(--maroon); font-weight: 650; text-underline-offset: 3px; }
 .back-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #725d51; font-size: .86rem; }
 .back-link:hover { color: var(--maroon); }
 .back-button { padding: 0; border: 0; background: transparent; cursor: pointer; }
