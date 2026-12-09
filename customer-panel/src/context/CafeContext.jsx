@@ -66,6 +66,12 @@ export function CafeProvider({ children }) {
       }, (settingError) => {
         if (alive) console.warn('Could not load public customer ratings from Firestore.', settingError);
       }));
+      unsubscribe.push(subscribePublicSetting('policies', (policies) => {
+        if (!alive) return;
+        setData((previous) => ({ ...previous, policies }));
+      }, (settingError) => {
+        if (alive) console.warn('Could not load published policies from Firestore.', settingError);
+      }));
     } catch (error) {
       fail(error);
     }
