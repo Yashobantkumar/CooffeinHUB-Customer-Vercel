@@ -47,11 +47,15 @@ export function createCallables(db, { callableOptions, cloudConfig, cloudSecrets
   const uploadSellerImage = callable(request => saveSellerImage(request, {
     db, config: cloudConfig,
   }), { secrets: cloudSecrets, timeoutSeconds: 90, concurrency: 2, memory: '512MiB' });
-  const submitCakeOrder = callable((request) => deliver(backend.submit('cake', request.data, context(request))));
-  const submitBooking = callable((request) => deliver(backend.submit('booking', request.data, context(request))));
-  const submitReview = callable((request) => deliver(backend.submit('review', request.data, context(request))));
-  const submitContactMessage = callable((request) => deliver(backend.submit('contact', request.data, context(request))));
-  const getBookingAvailability = callable((request) => backend.availability(request.data, context(request)));
+  // Public customer requests are anonymous by design and protected by backend
+  // validation, idempotency, and rate limits. Do not make them depend on the
+  // production browser's currently failing reCAPTCHA token exchange.
+  const publicRequestOptions = { enforceAppCheck: false };
+  const submitCakeOrder = callable((request) => deliver(backend.submit('cake', request.data, context(request))), publicRequestOptions);
+  const submitBooking = callable((request) => deliver(backend.submit('booking', request.data, context(request))), publicRequestOptions);
+  const submitReview = callable((request) => deliver(backend.submit('review', request.data, context(request))), publicRequestOptions);
+  const submitContactMessage = callable((request) => deliver(backend.submit('contact', request.data, context(request))), publicRequestOptions);
+  const getBookingAvailability = callable((request) => backend.availability(request.data, context(request)), publicRequestOptions);
   const confirmBooking = callable((request) => backend.confirm(request.data, context(request)));
   const getPublicReviews = callable(() => backend.publicReviews(), { enforceAppCheck: false });
   const getGuestMenu = callable(() => readMenu(db));

@@ -17,6 +17,10 @@ export function createApi(db, { env = process.env, local = false, worker = creat
   api.use(express.json({ limit: '7mb' }));
   api.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
   const backend = createBackend(db);
+  const publicCustomerEndpoints = new Set([
+    'submitCakeOrder', 'submitBooking', 'submitReview', 'submitContactMessage',
+    'getBookingAvailability', 'getPublicReviews',
+  ]);
   const handlers = {
     submitCakeOrder: (data, context) => backend.submit('cake', data, context),
     submitBooking: (data, context) => backend.submit('booking', data, context),
@@ -43,10 +47,11 @@ export function createApi(db, { env = process.env, local = false, worker = creat
     const handler = handlers[req.params.name];
     if (!handler) return res.status(404).json({ error: 'Not found' });
     try {
-      // Accepted customer ratings are already public by design. Keep this
-      // read-only, filtered response available even when browser App Check
-      // cannot mint a token; all submissions and seller actions stay checked.
-      if (!local && req.params.name !== 'getPublicReviews') {
+      // Customer routes are anonymous by design. Backend validation,
+      // idempotency and rate limits protect submissions without blocking them
+      // when the browser's reCAPTCHA provider cannot mint an App Check token.
+      // Seller routes remain protected by App Check and seller authentication.
+      if (!local && !publicCustomerEndpoints.has(req.params.name)) {
         const token = req.get('X-Firebase-AppCheck');
         if (!token) return res.status(401).json({ error: { status: 'UNAUTHENTICATED', message: 'App verification is required.' } });
         try { await getAppCheck().verifyToken(token); }
