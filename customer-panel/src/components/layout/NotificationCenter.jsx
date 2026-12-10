@@ -3,7 +3,9 @@ import { Bell, Clock3, X } from 'lucide-react';
 import { useCafe } from '../../context/CafeContext.jsx';
 import { countUnreadNotifications, loadReadNotificationIds, saveReadNotificationIds, sortAnnouncements } from '../../services/notifications.js';
 
-const EXIT_MS = 240;
+const HOLD_MS = 5000;
+const VANISH_GAP_MS = 180;
+const EXIT_MS = 130;
 
 export default function NotificationCenter() {
   const { announcements = [] } = useCafe();
@@ -14,11 +16,22 @@ export default function NotificationCenter() {
   const enteringKey = popups.filter(popup => popup.phase === 'entering').map(popup => popup.id).join('|');
   const knownIds = useRef(new Set());
   const popupRef = useRef([]);
-  const itemsRef = useRef(items);
   const exitTimers = useRef(new Map());
+  const notificationTimers = useRef(new Set());
+  const dismissRef = useRef(() => {});
 
-  itemsRef.current = items;
   popupRef.current = popups;
+
+  const dismiss = useCallback((id) => {
+    if (exitTimers.current.has(id)) return;
+    setPopups(current => current.map(popup => popup.id === id ? { ...popup, phase: 'exiting' } : popup));
+    const timer = setTimeout(() => {
+      setPopups(current => current.filter(popup => popup.id !== id));
+      exitTimers.current.delete(id);
+    }, EXIT_MS);
+    exitTimers.current.set(id, timer);
+  }, []);
+  dismissRef.current = dismiss;
 
   useEffect(() => {
     const liveIds = new Set(items.map(item => item.id));
@@ -28,6 +41,21 @@ export default function NotificationCenter() {
       ...current.filter(popup => liveIds.has(popup.id)),
       ...newlyPublished.map(item => ({ id: item.id, phase: 'entering' }))
     ]);
+    if (newlyPublished.length) {
+      const ids = newlyPublished.map(item => item.id).reverse();
+      const holdTimer = setTimeout(() => {
+        notificationTimers.current.delete(holdTimer);
+        ids.forEach((id, index) => {
+          const vanishTimer = setTimeout(() => {
+            notificationTimers.current.delete(vanishTimer);
+            const popup = popupRef.current.find(current => current.id === id);
+            if (popup && popup.phase !== 'exiting') dismissRef.current(id);
+          }, index * VANISH_GAP_MS);
+          notificationTimers.current.add(vanishTimer);
+        });
+      }, HOLD_MS);
+      notificationTimers.current.add(holdTimer);
+    }
     for (const [id, timer] of exitTimers.current) {
       if (!liveIds.has(id)) {
         clearTimeout(timer);
@@ -44,29 +72,11 @@ export default function NotificationCenter() {
     return () => cancelAnimationFrame(frame);
   }, [enteringKey]);
 
-  const dismiss = useCallback((id) => {
-    if (exitTimers.current.has(id)) return;
-    setPopups(current => current.map(popup => popup.id === id ? { ...popup, phase: 'exiting' } : popup));
-    const timer = setTimeout(() => {
-      setPopups(current => current.filter(popup => popup.id !== id));
-      exitTimers.current.delete(id);
-    }, EXIT_MS);
-    exitTimers.current.set(id, timer);
-  }, []);
-
-  // This clock never restarts when a customer closes an individual popup.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const active = new Set(popupRef.current.filter(popup => popup.phase !== 'exiting').map(popup => popup.id));
-      const oldest = [...itemsRef.current].reverse().find(item => active.has(item.id));
-      if (oldest) dismiss(oldest.id);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [dismiss]);
-
   useEffect(() => () => {
     for (const timer of exitTimers.current.values()) clearTimeout(timer);
     exitTimers.current.clear();
+    for (const timer of notificationTimers.current) clearTimeout(timer);
+    notificationTimers.current.clear();
   }, []);
 
   useEffect(() => {
