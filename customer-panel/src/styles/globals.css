@@ -475,7 +475,8 @@ h3 { font-size: 1.34rem; }
 .about-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 22px; padding-top: 25px; color: var(--maroon); font-size: .86rem; font-weight: 650; }
 .policy-page { max-width: 880px; padding-bottom: 80px; }
 .policy-copy { padding: clamp(22px, 4vw, 42px); border: 1px solid var(--line); background: #fffdf9; }
-.policy-copy p { color: #5f4e43; line-height: 1.9; white-space: pre-wrap; }
+.policy-points { list-style-type: disc; padding-inline-start: 1.5rem; margin: 0 0 1.5rem; }
+.policy-points > li { color: #5f4e43; line-height: 1.9; white-space: pre-wrap; padding-inline-start: .25rem; margin-bottom: 1rem; }
 .policy-copy small { color: var(--muted); }
 .preview-disclaimer { padding: 12px; margin-top: 20px; color: #704f31; background: #f7eddb; font-size: .83rem; }
 .policy-navigation { display: flex; flex-wrap: wrap; gap: 20px; padding-block: 18px; color: var(--maroon); font-size: .84rem; }
