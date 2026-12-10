@@ -33,7 +33,8 @@ h3 { font-size: 1.34rem; }
 .header-actions { display: flex; align-items: center; gap: 10px; }
 .icon-button { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--brown); cursor: pointer; transition: background .18s; }
 .icon-button:hover { background: var(--sand); }
-.visit-icon { width: 42px; height: 42px; display: grid; place-items: center; color: #fff7ef; background: var(--maroon); border-radius: 50%; box-shadow: 0 4px 12px #6e2c1d25; }
+.visit-logo { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.visit-icon { overflow: hidden; width: 42px; height: 42px; display: grid; place-items: center; color: #fff7ef; background: var(--maroon); border-radius: 50%; box-shadow: 0 4px 12px #6e2c1d25; }
 .mobile-menu { display: none; }
 .menu-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); }
 .mobile-drawer { display: none; }
