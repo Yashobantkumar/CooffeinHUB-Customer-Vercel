@@ -3,7 +3,7 @@ import { Bell, Clock3, X } from 'lucide-react';
 import { useCafe } from '../../context/CafeContext.jsx';
 import { countUnreadNotifications, loadReadNotificationIds, saveReadNotificationIds, sortAnnouncements } from '../../services/notifications.js';
 
-const HOLD_MS = 5000;
+const HOLD_MS = 3000;
 const VANISH_GAP_MS = 180;
 const EXIT_MS = 130;
 
