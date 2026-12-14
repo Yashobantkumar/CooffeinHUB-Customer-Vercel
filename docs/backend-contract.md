@@ -49,6 +49,8 @@ await uploadSellerImage(functions, {
 
 The `uploadSellerImage` callable accepts `{collection,id,field?,alt?,base64}`. It uploads JPEG, PNG or WebP files up to 5 MiB to Cloudinary, then updates only the selected Firestore field. The return value is the saved image reference. Use `image` (default) or `images` for public content collections. For `settings/cafe`, use `logo`, `logoImage`, `heroImage`, `storyImage`, `celebrationImage`, `spaceImage`, or `banners`. The two list fields append references. Publish the draft through the usual seller workflow after its images are ready.
 
+The public `settings/cafe` document may include an optional `whatsappPhone` field for the floating customer contact button. Save it in international format (for example, `+91 78490 03258`) from the seller panel. The customer app also accepts the existing `phone` field when no separate WhatsApp number is set.
+
 Retries of the same file reuse its Cloudinary public ID. If the document changed during upload, reload it before retrying. Replacing or removing a reference leaves the old asset in Cloudinary, where another document may still use it.
 
 ## Callable endpoints

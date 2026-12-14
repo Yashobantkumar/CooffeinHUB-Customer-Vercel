@@ -501,6 +501,12 @@ h3 { font-size: 1.34rem; }
 .cookie-banner button { padding: 8px 11px; border: 1px solid #d8c9bb; color: var(--brown); background: transparent; font-size: .78rem; cursor: pointer; }
 .cookie-banner button:first-of-type { color: #fffaf5; border-color: var(--maroon); background: var(--maroon); }
 .privacy-control { position: fixed; z-index: 15; left: 14px; bottom: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; color: #725d50; background: #fffdf9e8; font-size: .69rem; cursor: pointer; }
+.whatsapp-button { position: fixed; z-index: 40; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: #25d366; box-shadow: 0 3px 10px rgba(0, 0, 0, .22); transition: transform .18s ease, box-shadow .18s ease; }
+.whatsapp-button svg { width: 34px; height: 34px; }
+.whatsapp-button:hover { color: #fff; background: #25d366; transform: scale(1.06); box-shadow: 0 5px 14px rgba(0, 0, 0, .25); }
+.whatsapp-button:active { transform: scale(.96); }
+body:has(.cookie-banner) .whatsapp-button { bottom: max(154px, env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { .whatsapp-button { transition: none; } }
 .contact-quick-links a:hover, .booking-start-options a:hover, .event-tab:hover { border-color: #b98671; }
 @media (max-width: 980px) {
   :root { --page-gutter: clamp(22px, 5vw, 48px); }
@@ -689,6 +695,8 @@ h3 { font-size: 1.34rem; }
   .preview-banner { padding: 5px 8px; font-size: .61rem; }
   .privacy-control { bottom: 68px; }
   .cookie-banner { bottom: 70px; }
+  .whatsapp-button { right: max(16px, env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has(.cookie-banner) .whatsapp-button { bottom: calc(206px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 370px) {
   :root { --page-gutter: 15px; }
