@@ -19,6 +19,7 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
   const cap = Math.min(100, Math.max(1, maximum));
   let listingDocs = [];
   let categoryDocs = [];
+  let productWeights = new Map();
   const emitCatalog = () => {
     const categories = categoryDocs.map(entry => ({ ...entry.data(), id: entry.id, name: text(entry.data().name) })).filter(category => category.name);
     const categoryNames = new Map(categories.map(category => [category.id, category.name]));
@@ -51,7 +52,11 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
       listing.categoryName = categoryNames.get(listing.categoryId) || text(data.categoryName) || text(data.category) || listing.categoryId;
       if (source === 'cakes' && Array.isArray(data.variants)) listing.variants = data.variants;
       const categoryCake = source === 'products' && isCakeCategory(data, categories);
-      if (categoryCake) listing.itemKind = 'category-cake';
+      if (categoryCake) {
+        listing.itemKind = 'category-cake';
+        const weightGrams = Number(productWeights.get(id));
+        if (Number.isSafeInteger(weightGrams) && weightGrams > 0) listing.weightGrams = weightGrams;
+      }
       if (source === 'cakes' || categoryCake) catalog.cakes.push(listing);
       else catalog.menuItems.push(listing);
     }
@@ -65,7 +70,15 @@ export function subscribeSellerCatalog(onData, onError, maximum = 100) {
     categoryDocs = snapshot.docs;
     emitCatalog();
   }, scopedError('categories', onError));
-  return () => { stopListings(); stopCategories(); };
+  // Available seller products are already publicly readable. Retain only their
+  // cake weights and join by the stable itemId in the public menu projection.
+  const stopProductWeights = onSnapshot(query(collection(client.db, 'products'), where('isAvailable', '==', true), limit(cap)), (snapshot) => {
+    productWeights = new Map(snapshot.docs.map(entry => [entry.id, entry.data().weightGrams]));
+    emitCatalog();
+  }, (weightError) => {
+    console.warn('Could not load public cake weights from Firestore.', weightError);
+  });
+  return () => { stopListings(); stopCategories(); stopProductWeights(); };
 }
 
 export function subscribePublished(collectionName, onData, onError, maximum = 100) {

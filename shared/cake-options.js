@@ -20,5 +20,6 @@ export function availableCakeVariants(cake) {
   }
   const pricePaise = cake.pricePaise ?? (cake.price != null && cake.price !== '' ? Math.round(Number(cake.price) * 100) : null);
   if (!Number.isSafeInteger(pricePaise) || pricePaise < 0) return [];
-  return [{ id: 'listed-cake', label: 'As listed by the bakery', pricePaise, available: true }];
+  return [{ id: 'listed-cake', label: 'As listed by the bakery', pricePaise, available: true,
+    ...(Number.isSafeInteger(cake.weightGrams) && cake.weightGrams > 0 ? { weightGrams: cake.weightGrams } : {}) }];
 }
